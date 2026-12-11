@@ -1,0 +1,46 @@
+#ifndef GRAPH_H
+#define GRAPH_H
+
+#include "raylib.h"
+
+#include <string>
+#include <vector>
+
+constexpr int MAX_VERTICES = 50;
+constexpr int MAX_EDGES = 150;
+
+struct Node {
+  int id;
+  std::string label;
+  Vector2 pos;
+};
+
+struct Edge {
+  int u;
+  int v;
+  int weight;
+  bool directed;
+};
+
+struct GraphApp {
+  std::vector<Node> nodes;
+  std::vector<Edge> edges;
+
+  int startNode = -1;
+  int targetNode = -1;
+
+  bool directedMode = false;
+
+  bool addNode(Vector2 position);
+  bool addEdge(int u, int v, int weight);
+  bool moveNode(int nodeIndex, Vector2 newPosition);
+  bool deleteNode(int nodeIndex);
+  bool deleteEdge(int edgeIndex);
+
+  // remove all
+  void clearGraph();
+
+  // draw cur graph
+  void drawGraph() const;
+};
+#endif
