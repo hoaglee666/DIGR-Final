@@ -6,8 +6,8 @@
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
 constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
-constexpr Rectangle MODE_BUTTON = {250.0f, 20.0f, 170.0f, 48.0f};
-constexpr Rectangle CLEAR_BUTTON = {435.0f, 20.0f, 125.0f, 48.0f};
+constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
+constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
 
 bool insideCanvas(Vector2 point) {
     return CheckCollisionPointRec(point, CANVAS);
@@ -163,7 +163,7 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
         return;
     }
 
-    // Keyboard shortcuts.
+    // Left-hand keyboard shortcuts: D = delete, G = graph mode, C = clear.\n    // S and T remain the source and target modifiers.\n    if (IsKeyPressed(KEY_C)) {\n        graph.clearGraph();\n        editor.selectedNode = -1;\n        editor.selectedEdge = -1;\n        editor.edgeStartNode = -1;\n        editor.draggingNode = -1;\n        setEditorStatus(editor, "Graph cleared.");\n        return;\n    }\n\n    // Keyboard shortcuts.
     if (IsKeyPressed(KEY_D)) {
         graph.directedMode = !graph.directedMode;
         editor.edgeStartNode = -1;
@@ -171,7 +171,7 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
             "Directed graph mode enabled." : "Undirected graph mode enabled.");
     }
 
-    if (IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE)) {
+    if (IsKeyPressed(KEY_D) || IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE)) {
         if (editor.selectedNode >= 0) {
             const int removed = editor.selectedNode;
             graph.deleteNode(removed);
