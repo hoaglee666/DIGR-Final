@@ -120,17 +120,31 @@ void GraphApp::drawGraph() const {
         const Vector2 end = {to.pos.x - unit.x * NODE_RADIUS,
                              to.pos.y - unit.y * NODE_RADIUS};
 
-        DrawLineEx(start, end, 3.0f, DARKGRAY);
-
         if (edge.directed) {
+            // Stop the line at the arrow base and place the arrow tip just
+            // outside the destination vertex so the vertex cannot cover it.
+            const Vector2 arrowTip = {
+                to.pos.x - unit.x * (NODE_RADIUS + 1.5f),
+                to.pos.y - unit.y * (NODE_RADIUS + 1.5f)
+            };
+            const Vector2 arrowBase = {
+                arrowTip.x - unit.x * 12.0f,
+                arrowTip.y - unit.y * 12.0f
+            };
             const Vector2 perpendicular = {-unit.y, unit.x};
-            const Vector2 base = {end.x - unit.x * 12.0f,
-                                  end.y - unit.y * 12.0f};
-            const Vector2 left = {base.x + perpendicular.x * 6.0f,
-                                  base.y + perpendicular.y * 6.0f};
-            const Vector2 right = {base.x - perpendicular.x * 6.0f,
-                                   base.y - perpendicular.y * 6.0f};
-            DrawTriangle(end, left, right, DARKGRAY);
+            const Vector2 left = {
+                arrowBase.x + perpendicular.x * 6.0f,
+                arrowBase.y + perpendicular.y * 6.0f
+            };
+            const Vector2 right = {
+                arrowBase.x - perpendicular.x * 6.0f,
+                arrowBase.y - perpendicular.y * 6.0f
+            };
+
+            DrawLineEx(start, arrowBase, 3.0f, DARKGRAY);
+            DrawTriangle(arrowTip, left, right, DARKGRAY);
+        } else {
+            DrawLineEx(start, end, 3.0f, DARKGRAY);
         }
 
         const Vector2 midpoint = {(from.pos.x + to.pos.x) / 2.0f,
