@@ -71,9 +71,10 @@ void drawInformationPanel(const GraphApp& graph) {
     DrawText("Right-click 2 vertices: add edge", 960, 455, 14, GRAY);
     DrawText("S + click: set source", 960, 480, 14, GRAY);
     DrawText("T + click: set target", 960, 505, 14, GRAY);
-    DrawText("D: toggle graph direction", 960, 530, 14, GRAY);
-    DrawText("Delete: remove selection", 960, 555, 14, GRAY);
-    DrawText("Esc: cancel edge weight", 960, 580, 14, GRAY);
+    DrawText("G: toggle graph direction", 960, 530, 14, GRAY);
+    DrawText("D: delete selection", 960, 555, 14, GRAY);
+    DrawText("C: clear graph", 960, 580, 14, GRAY);
+    DrawText("Esc: cancel edge weight", 960, 605, 14, GRAY);
 }
 
 void drawWeightDialog(const EditorState& editor) {
