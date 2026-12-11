@@ -25,14 +25,20 @@ float distanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
     const float dx = b.x - a.x;
     const float dy = b.y - a.y;
     const float lengthSquared = dx * dx + dy * dy;
-    if (lengthSquared == 0.0f) return Vector2Distance(p, a);
+    if (lengthSquared == 0.0f) {
+        const float dx0 = p.x - a.x;
+        const float dy0 = p.y - a.y;
+        return std::sqrt(dx0 * dx0 + dy0 * dy0);
+    }
 
     float t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared;
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
 
     const Vector2 closest = {a.x + t * dx, a.y + t * dy};
-    return Vector2Distance(p, closest);
+    const float distanceX = p.x - closest.x;
+    const float distanceY = p.y - closest.y;
+    return std::sqrt(distanceX * distanceX + distanceY * distanceY);
 }
 
 int edgeAtPosition(const GraphApp& graph, Vector2 point) {
