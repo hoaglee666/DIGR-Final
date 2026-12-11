@@ -6,7 +6,7 @@ int main() {
     constexpr int screenHeight = 720;
 
     InitWindow(screenWidth, screenHeight, "Dijkstra Shortest Path Visualization");
-    SetTargetFPS(60);
+    SetExitKey(KEY_NULL); // Escape is used by the editor to cancel weight entry.\n    SetTargetFPS(60);
 
     GraphApp graph;
     EditorState editor;
