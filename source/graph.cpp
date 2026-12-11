@@ -100,7 +100,7 @@ bool GraphApp::deleteNode(int nodeIndex) {
   // reassign ids and labels to match new vec pos
   for (int i = 0; i < static_cast<int>(nodes.size()); ++i) {
     nodes[i].id = i;
-    nodes[i].label = std::string(1, 'A' + 1);
+    nodes[i].label = std::string(1, 'A' + i);
   }
 
   // update edge end after vert pos shift
