@@ -41,6 +41,35 @@ float distanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
     return std::sqrt(distanceX * distanceX + distanceY * distanceY);
 }
 
+void toggleGraphMode(GraphApp& graph) {
+    graph.directedMode = !graph.directedMode;
+
+    // Keep every existing edge consistent with the active graph mode.
+    std::vector<Edge> normalized;
+    normalized.reserve(graph.edges.size());
+
+    for (Edge edge : graph.edges) {
+        edge.directed = graph.directedMode;
+        bool duplicate = false;
+
+        for (Edge& existing : normalized) {
+            const bool same = graph.directedMode
+                ? (existing.u == edge.u && existing.v == edge.v)
+                : ((existing.u == edge.u && existing.v == edge.v) ||
+                   (existing.u == edge.v && existing.v == edge.u));
+
+            if (same) {
+                duplicate = true;
+                break;
+            }
+        }
+
+        if (!duplicate) normalized.push_back(edge);
+    }
+
+    graph.edges = normalized;
+}
+
 int edgeAtPosition(const GraphApp& graph, Vector2 point) {
     for (int i = static_cast<int>(graph.edges.size()) - 1; i >= 0; --i) {
         const Edge& edge = graph.edges[i];
@@ -116,7 +145,7 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
     // Toolbar controls.
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
         CheckCollisionPointRec(mouse, MODE_BUTTON)) {
-        graph.directedMode = !graph.directedMode;
+        toggleGraphMode(graph);
         editor.edgeStartNode = -1;
         setEditorStatus(editor, graph.directedMode ?
             "Directed graph mode enabled." : "Undirected graph mode enabled.");
