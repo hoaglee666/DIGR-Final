@@ -5,8 +5,8 @@
 namespace {
 constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
 constexpr Rectangle PANEL = {940.0f, 92.0f, 320.0f, 570.0f};
-constexpr Rectangle MODE_BUTTON = {250.0f, 20.0f, 170.0f, 48.0f};
-constexpr Rectangle CLEAR_BUTTON = {435.0f, 20.0f, 125.0f, 48.0f};
+constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
+constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
 constexpr float NODE_RADIUS = 24.0f;
 
 void drawButton(Rectangle rect, const char* label, bool active = false) {
@@ -90,7 +90,7 @@ void drawWeightDialog(const EditorState& editor) {
 void drawInterface(const GraphApp& graph, const EditorState& editor) {
     ClearBackground(Color{238, 242, 247, 255});
 
-    DrawText("DIJKSTRA SHORTEST PATH VISUALIZATION", 22, 25, 24, DARKGRAY);
+    DrawText("DIJKSTRA VISUALIZER", 22, 29, 22, DARKGRAY);
     drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED", graph.directedMode);
     drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
 
