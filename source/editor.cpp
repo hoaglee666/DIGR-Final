@@ -1,0 +1,229 @@
+#include "editor.h"
+
+#include <cmath>
+#include <string>
+
+namespace {
+constexpr float NODE_RADIUS = 24.0f;
+constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
+constexpr Rectangle MODE_BUTTON = {250.0f, 20.0f, 170.0f, 48.0f};
+constexpr Rectangle CLEAR_BUTTON = {435.0f, 20.0f, 125.0f, 48.0f};
+
+bool insideCanvas(Vector2 point) {
+    return CheckCollisionPointRec(point, CANVAS);
+}
+
+int nodeAtPosition(const GraphApp& graph, Vector2 point) {
+    for (int i = static_cast<int>(graph.nodes.size()) - 1; i >= 0; --i) {
+        if (CheckCollisionPointCircle(point, graph.nodes[i].pos, NODE_RADIUS + 3.0f))
+            return i;
+    }
+    return -1;
+}
+
+float distanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared == 0.0f) return Vector2Distance(p, a);
+
+    float t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+
+    const Vector2 closest = {a.x + t * dx, a.y + t * dy};
+    return Vector2Distance(p, closest);
+}
+
+int edgeAtPosition(const GraphApp& graph, Vector2 point) {
+    for (int i = static_cast<int>(graph.edges.size()) - 1; i >= 0; --i) {
+        const Edge& edge = graph.edges[i];
+        if (distanceToSegment(point, graph.nodes[edge.u].pos,
+                              graph.nodes[edge.v].pos) <= 9.0f)
+            return i;
+    }
+    return -1;
+}
+
+void finishWeightEntry(GraphApp& graph, EditorState& editor) {
+    if (editor.weightInput.empty()) {
+        setEditorStatus(editor, "Edge creation cancelled: enter a non-negative weight.");
+    } else {
+        try {
+            const int weight = std::stoi(editor.weightInput);
+            if (graph.addEdge(editor.edgeStartNode, editor.selectedNode, weight))
+                setEditorStatus(editor, "Edge created or existing edge weight updated.");
+            else
+                setEditorStatus(editor, "Cannot create edge. Check endpoints and limits.");
+        } catch (...) {
+            setEditorStatus(editor, "Invalid weight. Please enter a whole number.");
+        }
+    }
+
+    editor.enteringWeight = false;
+    editor.weightInput.clear();
+    editor.edgeStartNode = -1;
+}
+
+void handleWeightInput(GraphApp& graph, EditorState& editor) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        editor.enteringWeight = false;
+        editor.weightInput.clear();
+        editor.edgeStartNode = -1;
+        setEditorStatus(editor, "Edge creation cancelled.");
+        return;
+    }
+
+    if (IsKeyPressed(KEY_ENTER)) {
+        finishWeightEntry(graph, editor);
+        return;
+    }
+
+    if (IsKeyPressed(KEY_BACKSPACE) && !editor.weightInput.empty())
+        editor.weightInput.pop_back();
+
+    int key = GetCharPressed();
+    while (key > 0) {
+        if (key >= '0' && key <= '9' && editor.weightInput.size() < 9)
+            editor.weightInput.push_back(static_cast<char>(key));
+        key = GetCharPressed();
+    }
+}
+}
+
+void setEditorStatus(EditorState& editor, const std::string& message) {
+    editor.statusMessage = message;
+    editor.statusTime = 4.0f;
+}
+
+void updateEditor(GraphApp& graph, EditorState& editor) {
+    const float dt = GetFrameTime();
+    if (editor.statusTime > 0.0f) editor.statusTime -= dt;
+
+    if (editor.enteringWeight) {
+        handleWeightInput(graph, editor);
+        return;
+    }
+
+    const Vector2 mouse = GetMousePosition();
+
+    // Toolbar controls.
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, MODE_BUTTON)) {
+        graph.directedMode = !graph.directedMode;
+        editor.edgeStartNode = -1;
+        setEditorStatus(editor, graph.directedMode ?
+            "Directed graph mode enabled." : "Undirected graph mode enabled.");
+        return;
+    }
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, CLEAR_BUTTON)) {
+        graph.clearGraph();
+        editor.selectedNode = -1;
+        editor.selectedEdge = -1;
+        editor.edgeStartNode = -1;
+        editor.draggingNode = -1;
+        setEditorStatus(editor, "Graph cleared.");
+        return;
+    }
+
+    // Keyboard shortcuts.
+    if (IsKeyPressed(KEY_D)) {
+        graph.directedMode = !graph.directedMode;
+        editor.edgeStartNode = -1;
+        setEditorStatus(editor, graph.directedMode ?
+            "Directed graph mode enabled." : "Undirected graph mode enabled.");
+    }
+
+    if (IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE)) {
+        if (editor.selectedNode >= 0) {
+            const int removed = editor.selectedNode;
+            graph.deleteNode(removed);
+            editor.selectedNode = -1;
+            editor.selectedEdge = -1;
+            editor.edgeStartNode = -1;
+            setEditorStatus(editor, "Vertex and its connected edges deleted.");
+        } else if (editor.selectedEdge >= 0) {
+            graph.deleteEdge(editor.selectedEdge);
+            editor.selectedEdge = -1;
+            setEditorStatus(editor, "Selected edge deleted.");
+        }
+    }
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && insideCanvas(mouse)) {
+        const int nodeIndex = nodeAtPosition(graph, mouse);
+
+        if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_S)) {
+            if (nodeIndex >= 0) {
+                graph.startNode = nodeIndex;
+                editor.selectedNode = nodeIndex;
+                editor.selectedEdge = -1;
+                setEditorStatus(editor, "Source vertex set to " + graph.nodes[nodeIndex].label + ".");
+            }
+            return;
+        }
+
+        if (IsKeyDown(KEY_T)) {
+            if (nodeIndex >= 0) {
+                graph.targetNode = nodeIndex;
+                editor.selectedNode = nodeIndex;
+                editor.selectedEdge = -1;
+                setEditorStatus(editor, "Target vertex set to " + graph.nodes[nodeIndex].label + ".");
+            }
+            return;
+        }
+
+        if (nodeIndex >= 0) {
+            editor.selectedNode = nodeIndex;
+            editor.selectedEdge = -1;
+            editor.draggingNode = nodeIndex;
+        } else {
+            const int edgeIndex = edgeAtPosition(graph, mouse);
+            if (edgeIndex >= 0) {
+                editor.selectedEdge = edgeIndex;
+                editor.selectedNode = -1;
+                setEditorStatus(editor, "Edge selected. Press Delete to remove it.");
+            } else {
+                if (graph.addNode(mouse)) {
+                    editor.selectedNode = static_cast<int>(graph.nodes.size()) - 1;
+                    editor.selectedEdge = -1;
+                    setEditorStatus(editor, "Vertex added.");
+                } else {
+                    setEditorStatus(editor, "Vertex limit reached (50).");
+                }
+            }
+        }
+    }
+
+    if (editor.draggingNode >= 0 && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        if (insideCanvas(mouse)) graph.moveNode(editor.draggingNode, mouse);
+    }
+
+    if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+        editor.draggingNode = -1;
+
+    // Right-click two vertices in sequence to start edge creation.
+    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && insideCanvas(mouse)) {
+        const int nodeIndex = nodeAtPosition(graph, mouse);
+        if (nodeIndex < 0) {
+            setEditorStatus(editor, "Right-click a vertex to choose an edge endpoint.");
+            return;
+        }
+
+        if (editor.edgeStartNode < 0) {
+            editor.edgeStartNode = nodeIndex;
+            editor.selectedNode = nodeIndex;
+            setEditorStatus(editor, "First endpoint: " + graph.nodes[nodeIndex].label +
+                                    ". Right-click the second vertex.");
+        } else if (editor.edgeStartNode == nodeIndex) {
+            setEditorStatus(editor, "A vertex cannot connect to itself.");
+            editor.edgeStartNode = -1;
+        } else {
+            editor.selectedNode = nodeIndex;
+            editor.enteringWeight = true;
+            editor.weightInput.clear();
+            setEditorStatus(editor, "Enter a non-negative edge weight.");
+        }
+    }
+}
