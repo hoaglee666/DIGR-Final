@@ -163,18 +163,29 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
         return;
     }
 
-    // Left-hand keyboard shortcuts: D = delete, G = graph mode, C = clear.\n    // S and T remain the source and target modifiers.\n    if (IsKeyPressed(KEY_C)) {\n        graph.clearGraph();\n        editor.selectedNode = -1;\n        editor.selectedEdge = -1;\n        editor.edgeStartNode = -1;\n        editor.draggingNode = -1;\n        setEditorStatus(editor, "Graph cleared.");\n        return;\n    }\n\n    // Keyboard shortcuts.
-    if (IsKeyPressed(KEY_D)) {
-        graph.directedMode = !graph.directedMode;
+    // Left-hand shortcuts: D = delete, G = graph mode, C = clear.
+    // S and T remain the source and target modifiers.
+    if (IsKeyPressed(KEY_C)) {
+        graph.clearGraph();
+        editor.selectedNode = -1;
+        editor.selectedEdge = -1;
+        editor.edgeStartNode = -1;
+        editor.draggingNode = -1;
+        setEditorStatus(editor, "Graph cleared.");
+        return;
+    }
+
+    if (IsKeyPressed(KEY_G)) {
+        toggleGraphMode(graph);
         editor.edgeStartNode = -1;
         setEditorStatus(editor, graph.directedMode ?
             "Directed graph mode enabled." : "Undirected graph mode enabled.");
     }
 
-    if (IsKeyPressed(KEY_D) || IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE)) {
+    if (IsKeyPressed(KEY_D) || IsKeyPressed(KEY_DELETE) ||
+        IsKeyPressed(KEY_BACKSPACE)) {
         if (editor.selectedNode >= 0) {
-            const int removed = editor.selectedNode;
-            graph.deleteNode(removed);
+            graph.deleteNode(editor.selectedNode);
             editor.selectedNode = -1;
             editor.selectedEdge = -1;
             editor.edgeStartNode = -1;
