@@ -28,7 +28,6 @@ void drawSelection(const GraphApp& graph, const EditorState& editor) {
         editor.selectedEdge < static_cast<int>(graph.edges.size())) {
         const Edge& edge = graph.edges[editor.selectedEdge];
         DrawLineEx(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos, 6.0f, BLUE);
-        graph.drawGraph();
     }
 
     if (editor.edgeStartNode >= 0 &&
@@ -41,7 +40,7 @@ void drawSelection(const GraphApp& graph, const EditorState& editor) {
 
 void drawInformationPanel(const GraphApp& graph) {
     DrawRectangleRounded(PANEL, 0.025f, 8, Color{246, 248, 251, 255});
-    DrawText("GRAPH INFORMATION", 960, 112, 18, DARKGRAY;
+    DrawText("GRAPH INFORMATION", 960, 112, 18, DARKGRAY);
     DrawLine(960, 140, 1240, 140, LIGHTGRAY);
 
     DrawText("Vertices", 960, 160, 16, GRAY);
