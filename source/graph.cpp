@@ -142,7 +142,11 @@ void GraphApp::drawGraph() const {
             };
 
             DrawLineEx(start, arrowBase, 3.0f, DARKGRAY);
-            DrawTriangle(arrowTip, left, right, DARKGRAY);
+
+            // Draw the arrowhead as two strokes instead of a filled triangle.
+            // This keeps it clearly visible against the vertex and background.
+            DrawLineEx(arrowTip, left, 3.0f, DARKGRAY);
+            DrawLineEx(arrowTip, right, 3.0f, DARKGRAY);
         } else {
             DrawLineEx(start, end, 3.0f, DARKGRAY);
         }
