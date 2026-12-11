@@ -1,0 +1,24 @@
+#ifndef EDITOR_H
+#define EDITOR_H
+
+#include "graph.h"
+
+#include <string>
+
+struct EditorState {
+    int selectedNode = -1;
+    int selectedEdge = -1;
+    int draggingNode = -1;
+    int edgeStartNode = -1;
+
+    bool enteringWeight = false;
+    std::string weightInput;
+
+    std::string statusMessage = "Left-click empty canvas to add a vertex.";
+    float statusTime = 0.0f;
+};
+
+void updateEditor(GraphApp& graph, EditorState& editor);
+void setEditorStatus(EditorState& editor, const std::string& message);
+
+#endif
