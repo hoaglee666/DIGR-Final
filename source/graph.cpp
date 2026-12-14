@@ -104,6 +104,26 @@ void GraphApp::clearGraph() {
     targetNode = -1;
 }
 
+void GraphApp::loadWeightedDetourSample() {
+    clearGraph();
+    directedMode = true;
+
+    // The direct route A -> D costs 10.
+    // The three-edge route A -> B -> C -> D costs only 6.
+    addNode({150.0f, 350.0f}); // A
+    addNode({350.0f, 220.0f}); // B
+    addNode({570.0f, 220.0f}); // C
+    addNode({790.0f, 350.0f}); // D
+
+    addEdge(0, 3, 10);
+    addEdge(0, 1, 2);
+    addEdge(1, 2, 2);
+    addEdge(2, 3, 2);
+
+    startNode = 0;
+    targetNode = 3;
+}
+
 void GraphApp::drawGraph() const {
     for (const Edge& edge : edges) {
         const Node& from = nodes[edge.u];
