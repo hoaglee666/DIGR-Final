@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.16)
 
 project(DijkstraVisualization LANGUAGES C CXX)
@@ -25,6 +24,7 @@ add_executable(dijkstra
     source/graph.cpp
     source/editor.cpp
     source/renderer.cpp
+    source/dijkstra.cpp
 )
 
 # Include our own header files
