@@ -1,5 +1,6 @@
 #include "dijkstra.h"
 
+#include <algorithm>
 #include <functional>
 #include <limits>
 #include <queue>
