@@ -37,7 +37,7 @@ struct GraphApp {
     bool deleteEdge(int edgeIndex);
     void clearGraph();
     void loadWeightedDetourSample();
-    void drawGraph() const;
+    void drawGraph(const std::vector<Color>& edgeColors = {}) const;
 };
 
 #endif
