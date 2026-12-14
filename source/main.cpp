@@ -15,8 +15,12 @@ int main() {
     PlaybackState playback;
 
     while (!WindowShouldClose()) {
+        const bool helpWasOpen = editor.showHelp;
         updateEditor(graph, editor);
-        updatePlayback(graph, playback);
+
+        // Freeze playback while the help popup is open, including the frame it closes.
+        if (!editor.showHelp && !helpWasOpen)
+            updatePlayback(graph, playback);
 
         BeginDrawing();
         drawInterface(graph, editor, playback);
