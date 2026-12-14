@@ -4,12 +4,12 @@
 #include <string>
 
 namespace {
-constexpr Rectangle RUN_BUTTON = {810.0f, 20.0f, 82.0f, 48.0f};
-constexpr Rectangle PLAY_BUTTON = {900.0f, 20.0f, 82.0f, 48.0f};
-constexpr Rectangle PREVIOUS_BUTTON = {990.0f, 20.0f, 82.0f, 48.0f};
-constexpr Rectangle NEXT_BUTTON = {1080.0f, 20.0f, 82.0f, 48.0f};
-constexpr Rectangle RESET_BUTTON = {1170.0f, 20.0f, 90.0f, 48.0f};
-constexpr Rectangle SPEED_BUTTON = {720.0f, 20.0f, 82.0f, 48.0f};
+constexpr Rectangle SPEED_BUTTON = {805.0f, 20.0f, 71.0f, 48.0f};
+constexpr Rectangle RUN_BUTTON = {881.0f, 20.0f, 71.0f, 48.0f};
+constexpr Rectangle PLAY_BUTTON = {957.0f, 20.0f, 71.0f, 48.0f};
+constexpr Rectangle PREVIOUS_BUTTON = {1033.0f, 20.0f, 71.0f, 48.0f};
+constexpr Rectangle NEXT_BUTTON = {1109.0f, 20.0f, 71.0f, 48.0f};
+constexpr Rectangle RESET_BUTTON = {1185.0f, 20.0f, 71.0f, 48.0f};
 
 std::string makeGraphSignature(const GraphApp& graph) {
     std::ostringstream out;
