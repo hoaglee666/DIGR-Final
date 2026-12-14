@@ -11,6 +11,8 @@ constexpr Rectangle PANEL = {940.0f, 92.0f, 320.0f, 570.0f};
 constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
 constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
 constexpr Rectangle SAMPLE_BUTTON = {650.0f, 20.0f, 150.0f, 48.0f};
+constexpr Rectangle HELP_BUTTON = {270.0f, 24.0f, 42.0f, 40.0f};
+constexpr Rectangle HELP_PANEL = {420.0f, 145.0f, 440.0f, 430.0f};
 constexpr float NODE_RADIUS = 24.0f;
 constexpr long long INF = std::numeric_limits<long long>::max() / 4;
 
@@ -26,50 +28,44 @@ std::string distanceText(long long distance) {
     return distance >= INF ? "INF" : std::to_string(distance);
 }
 
-void drawHighlightedConnection(Vector2 from, Vector2 to, float thickness, Color color) {
-    const float dx = to.x - from.x;
-    const float dy = to.y - from.y;
-    const float length = std::sqrt(dx * dx + dy * dy);
-    if (length <= NODE_RADIUS * 2.0f) return;
+std::vector<Color> edgeColorsForStep(const GraphApp& graph, const AlgorithmStep* step) {
+    std::vector<Color> colors(graph.edges.size(), DARKGRAY);
+    if (!step) return colors;
 
-    const float ux = dx / length;
-    const float uy = dy / length;
-    const Vector2 start = {from.x + ux * NODE_RADIUS, from.y + uy * NODE_RADIUS};
-    const Vector2 end = {to.x - ux * NODE_RADIUS, to.y - uy * NODE_RADIUS};
-    DrawLineEx(start, end, thickness, color);
-}
-
-bool edgeMatchesPath(const Edge& edge, const std::vector<int>& path,
-                     std::size_t index) {
-    if (index + 1 >= path.size()) return false;
-    const int from = path[index];
-    const int to = path[index + 1];
-    return edge.u == from && edge.v == to ||
-           (!edge.directed && edge.u == to && edge.v == from);
-}
-
-void drawAlgorithmOverlay(const GraphApp& graph, const AlgorithmStep* step) {
-    if (!step) return;
-
-    // Draw the final route first so it remains visible beneath the active edge.
+    // A completed route recolors the original graph edges; no duplicate line is drawn.
     if (step->type == StepType::Complete) {
-        for (const Edge& edge : graph.edges) {
-            for (std::size_t i = 0; i + 1 < step->finalPath.size(); ++i) {
-                if (edgeMatchesPath(edge, step->finalPath, i)) {
-                    drawHighlightedConnection(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos,
-                                              8.0f, Color{35, 155, 90, 255});
+        for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size(); ++edgeIndex) {
+            const Edge& edge = graph.edges[edgeIndex];
+            for (std::size_t pathIndex = 0; pathIndex + 1 < step->finalPath.size(); ++pathIndex) {
+                const int from = step->finalPath[pathIndex];
+                const int to = step->finalPath[pathIndex + 1];
+                const bool matches = (edge.u == from && edge.v == to) ||
+                    (!edge.directed && edge.u == to && edge.v == from);
+                if (matches) {
+                    colors[edgeIndex] = Color{35, 155, 90, 255};
+                    break;
                 }
             }
         }
     }
 
-    if (step->activeFrom >= 0 && step->activeTo >= 0 &&
-        step->activeFrom < static_cast<int>(graph.nodes.size()) &&
-        step->activeTo < static_cast<int>(graph.nodes.size())) {
-        const Vector2 from = graph.nodes[step->activeFrom].pos;
-        const Vector2 to = graph.nodes[step->activeTo].pos;
-        drawHighlightedConnection(from, to, 7.0f, ORANGE);
+    // The currently inspected edge is orange. This only changes its original stroke.
+    if (step->activeFrom >= 0 && step->activeTo >= 0) {
+        for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size(); ++edgeIndex) {
+            const Edge& edge = graph.edges[edgeIndex];
+            const bool matches = (edge.u == step->activeFrom && edge.v == step->activeTo) ||
+                (!edge.directed && edge.u == step->activeTo && edge.v == step->activeFrom);
+            if (matches) {
+                colors[edgeIndex] = ORANGE;
+                break;
+            }
+        }
     }
+    return colors;
+}
+
+void drawAlgorithmOverlay(const GraphApp& graph, const AlgorithmStep* step) {
+    if (!step) return;
 
     for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
         const Vector2 p = graph.nodes[i].pos;
@@ -191,8 +187,41 @@ void drawInformationPanel(const GraphApp& graph, const PlaybackState& playback) 
     }
 }
 
+void drawHelpPopup() {
+    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.38f));
+    DrawRectangleRounded(HELP_PANEL, 0.035f, 10, RAYWHITE);
+    DrawText("KEYBOARD & MOUSE HELP", 450, 163, 20, DARKGRAY);
+    DrawRectangleRounded({830, 155, 30, 30}, 0.2f, 6, Color{230, 234, 240, 255});
+    DrawText("X", 839, 161, 17, DARKGRAY);
+    DrawLine(445, 200, 835, 200, LIGHTGRAY);
+
+    const char* controls[] = {
+        "LEFT CLICK empty canvas   - Add a vertex",
+        "LEFT CLICK + DRAG vertex  - Move a vertex",
+        "RIGHT CLICK two vertices  - Create an edge",
+        "S + LEFT CLICK vertex     - Set source",
+        "T + LEFT CLICK vertex     - Set target",
+        "D / DELETE                - Delete selected item",
+        "G                         - Toggle directed mode",
+        "C                         - Clear the graph",
+        "SPACE                     - Play / pause steps",
+        "LEFT / RIGHT ARROW        - Previous / next step",
+        "RUN / PLAY / PREV / NEXT / RESET - Playback",
+        "SPEED                     - Change playback speed"
+    };
+    int y = 218;
+    for (const char* line : controls) {
+        DrawText(line, 450, y, 14, DARKGRAY);
+        y += 27;
+    }
+    DrawText("Click the ? button or X to close this window.", 450, 535, 13, GRAY);
+}
+
 void drawToolbar(const GraphApp& graph, const PlaybackState& playback) {
     DrawText("DIJKSTRA VISUALIZER", 22, 29, 22, DARKGRAY);
+    DrawRectangleRounded(HELP_BUTTON, 0.2f, 8, Color{225, 230, 237, 255});
+    DrawCircleLines(291, 44, 14.0f, DARKGRAY);
+    DrawText("?", 286, 32, 22, DARKGRAY);
     drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED", graph.directedMode);
     drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
     drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
@@ -217,8 +246,10 @@ void drawInterface(const GraphApp& graph, const EditorState& editor,
     DrawRectangleRounded(CANVAS, 0.02f, 8, RAYWHITE);
     DrawRectangleRounded(PANEL, 0.025f, 8, Color{246, 248, 251, 255});
 
-    graph.drawGraph();
-    drawAlgorithmOverlay(graph, currentStep(playback));
+    const AlgorithmStep* step = currentStep(playback);
+    const std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
+    graph.drawGraph(edgeColors);
+    drawAlgorithmOverlay(graph, step);
     drawSelection(graph, editor);
     drawInformationPanel(graph, playback);
 
@@ -229,6 +260,8 @@ void drawInterface(const GraphApp& graph, const EditorState& editor,
     else if (playback.hasResult && !playback.result.pathFound)
         status = playback.result.error;
     DrawText(status.c_str(), 32, 680, 15, DARKGRAY);
+
+    if (editor.showHelp) drawHelpPopup();
 
     if (editor.enteringWeight) {
         DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.35f));
