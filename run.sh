@@ -3,6 +3,9 @@
 g++ -std=c++17 \
     source/main.cpp \
     source/graph.cpp \
+    source/editor.cpp \
+    source/renderer.cpp \
+    source/dijkstra.cpp \
     -o dijkstra \
     -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
