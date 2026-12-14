@@ -8,6 +8,7 @@ constexpr float NODE_RADIUS = 24.0f;
 constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
 constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
 constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
+constexpr Rectangle SAMPLE_BUTTON = {650.0f, 20.0f, 150.0f, 48.0f};
 
 bool insideCanvas(Vector2 point) {
     return CheckCollisionPointRec(point, CANVAS);
@@ -160,6 +161,17 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
         editor.edgeStartNode = -1;
         editor.draggingNode = -1;
         setEditorStatus(editor, "Graph cleared.");
+        return;
+    }
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, SAMPLE_BUTTON)) {
+        graph.loadWeightedDetourSample();
+        editor.selectedNode = -1;
+        editor.selectedEdge = -1;
+        editor.edgeStartNode = -1;
+        editor.draggingNode = -1;
+        setEditorStatus(editor, "Weighted detour sample loaded. Select Run when the algorithm controls are available.");
         return;
     }
 
