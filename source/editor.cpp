@@ -9,6 +9,8 @@ constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
 constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
 constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
 constexpr Rectangle SAMPLE_BUTTON = {650.0f, 20.0f, 150.0f, 48.0f};
+constexpr Rectangle HELP_BUTTON = {270.0f, 24.0f, 42.0f, 40.0f};
+constexpr Rectangle HELP_CLOSE_BUTTON = {830.0f, 155.0f, 30.0f, 30.0f};
 
 bool insideCanvas(Vector2 point) {
     return CheckCollisionPointRec(point, CANVAS);
@@ -142,6 +144,20 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
     }
 
     const Vector2 mouse = GetMousePosition();
+
+    // The help popup is modal: graph editing is paused until it is closed.
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (CheckCollisionPointRec(mouse, HELP_BUTTON)) {
+            editor.showHelp = !editor.showHelp;
+            return;
+        }
+        if (editor.showHelp) {
+            if (CheckCollisionPointRec(mouse, HELP_CLOSE_BUTTON))
+                editor.showHelp = false;
+            return;
+        }
+    }
+    if (editor.showHelp) return;
 
     // Toolbar controls.
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
