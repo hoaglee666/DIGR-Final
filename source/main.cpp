@@ -1,4 +1,5 @@
 #include "editor.h"
+#include "playback.h"
 #include "renderer.h"
 
 int main() {
@@ -11,12 +12,14 @@ int main() {
 
     GraphApp graph;
     EditorState editor;
+    PlaybackState playback;
 
     while (!WindowShouldClose()) {
         updateEditor(graph, editor);
+        updatePlayback(graph, playback);
 
         BeginDrawing();
-        drawInterface(graph, editor);
+        drawInterface(graph, editor, playback);
         EndDrawing();
     }
 
