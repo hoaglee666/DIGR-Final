@@ -6,6 +6,7 @@ g++ -std=c++17 \
     source/editor.cpp \
     source/renderer.cpp \
     source/dijkstra.cpp \
+    source/playback.cpp \
     -o dijkstra \
     -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
