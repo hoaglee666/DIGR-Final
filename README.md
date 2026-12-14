@@ -103,3 +103,23 @@ bash tests/run_dijkstra_tests.sh
 ```
 
 The test script requires the same raylib and Linux development libraries as the application.
+
+## Dijkstra visualization controls
+
+After building and launching the application:
+
+- Select a source with **S + Left Click** and a target with **T + Left Click**.
+- Press **RUN** to calculate Dijkstra's steps and start playback.
+- **PLAY / PAUSE** or **Space** toggles automatic playback.
+- **PREV / Left Arrow** moves one recorded step backward.
+- **NEXT / Right Arrow** moves one recorded step forward.
+- **RESET** returns to the first recorded step and pauses.
+- **SPEED** cycles through 0.5x, 1x, and 2x playback speeds.
+
+The right panel shows the current step's distance and predecessor values.
+Vertices show their current tentative distance below the node. Green rings
+indicate finalized vertices, orange rings indicate the active vertex, and the
+final shortest-path edges are highlighted in green.
+
+Editing the graph or changing its source/target selection invalidates the
+previous run. Press **RUN** again to calculate a fresh sequence of steps.
