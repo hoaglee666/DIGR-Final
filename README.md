@@ -81,3 +81,25 @@ run
 
 .\build\Debug\dijkstra.exe
 ```
+
+## Run the Dijkstra engine tests
+
+The tests check the algorithm without opening the graphical application.
+
+### Using CMake
+
+After configuring and building the project:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+### Using the test script (Ubuntu/Linux)
+
+From the repository root:
+
+```bash
+bash tests/run_dijkstra_tests.sh
+```
+
+The test script requires the same raylib and Linux development libraries as the application.
