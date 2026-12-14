@@ -36,6 +36,7 @@ struct GraphApp {
     bool deleteNode(int nodeIndex);
     bool deleteEdge(int edgeIndex);
     void clearGraph();
+    void loadWeightedDetourSample();
     void drawGraph() const;
 };
 
