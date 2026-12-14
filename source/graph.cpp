@@ -124,8 +124,10 @@ void GraphApp::loadWeightedDetourSample() {
     targetNode = 3;
 }
 
-void GraphApp::drawGraph() const {
-    for (const Edge& edge : edges) {
+void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
+    for (std::size_t edgeIndex = 0; edgeIndex < edges.size(); ++edgeIndex) {
+        const Edge& edge = edges[edgeIndex];
+        const Color edgeColor = edgeIndex < edgeColors.size() ? edgeColors[edgeIndex] : DARKGRAY;
         const Node& from = nodes[edge.u];
         const Node& to = nodes[edge.v];
 
@@ -161,14 +163,14 @@ void GraphApp::drawGraph() const {
                 arrowBase.y - perpendicular.y * 6.0f
             };
 
-            DrawLineEx(start, arrowBase, 3.0f, DARKGRAY);
+            DrawLineEx(start, arrowBase, 3.0f, edgeColor);
 
             // Draw the arrowhead as two strokes instead of a filled triangle.
             // This keeps it clearly visible against the vertex and background.
-            DrawLineEx(arrowTip, left, 3.0f, DARKGRAY);
-            DrawLineEx(arrowTip, right, 3.0f, DARKGRAY);
+            DrawLineEx(arrowTip, left, 3.0f, edgeColor);
+            DrawLineEx(arrowTip, right, 3.0f, edgeColor);
         } else {
-            DrawLineEx(start, end, 3.0f, DARKGRAY);
+            DrawLineEx(start, end, 3.0f, edgeColor);
         }
 
         const Vector2 midpoint = {(from.pos.x + to.pos.x) / 2.0f,
