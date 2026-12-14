@@ -25,6 +25,7 @@ add_executable(dijkstra
     source/editor.cpp
     source/renderer.cpp
     source/dijkstra.cpp
+    source/playback.cpp
 )
 
 # Include our own header files
