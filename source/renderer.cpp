@@ -1,6 +1,7 @@
 #include "renderer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <string>
 
@@ -25,6 +26,19 @@ std::string distanceText(long long distance) {
     return distance >= INF ? "INF" : std::to_string(distance);
 }
 
+void drawHighlightedConnection(Vector2 from, Vector2 to, float thickness, Color color) {
+    const float dx = to.x - from.x;
+    const float dy = to.y - from.y;
+    const float length = std::sqrt(dx * dx + dy * dy);
+    if (length <= NODE_RADIUS * 2.0f) return;
+
+    const float ux = dx / length;
+    const float uy = dy / length;
+    const Vector2 start = {from.x + ux * NODE_RADIUS, from.y + uy * NODE_RADIUS};
+    const Vector2 end = {to.x - ux * NODE_RADIUS, to.y - uy * NODE_RADIUS};
+    DrawLineEx(start, end, thickness, color);
+}
+
 bool edgeMatchesPath(const Edge& edge, const std::vector<int>& path,
                      std::size_t index) {
     if (index + 1 >= path.size()) return false;
@@ -42,8 +56,8 @@ void drawAlgorithmOverlay(const GraphApp& graph, const AlgorithmStep* step) {
         for (const Edge& edge : graph.edges) {
             for (std::size_t i = 0; i + 1 < step->finalPath.size(); ++i) {
                 if (edgeMatchesPath(edge, step->finalPath, i)) {
-                    DrawLineEx(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos,
-                               8.0f, Color{35, 155, 90, 255});
+                    drawHighlightedConnection(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos,
+                                              8.0f, Color{35, 155, 90, 255});
                 }
             }
         }
@@ -54,7 +68,7 @@ void drawAlgorithmOverlay(const GraphApp& graph, const AlgorithmStep* step) {
         step->activeTo < static_cast<int>(graph.nodes.size())) {
         const Vector2 from = graph.nodes[step->activeFrom].pos;
         const Vector2 to = graph.nodes[step->activeTo].pos;
-        DrawLineEx(from, to, 7.0f, ORANGE);
+        drawHighlightedConnection(from, to, 7.0f, ORANGE);
     }
 
     for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
