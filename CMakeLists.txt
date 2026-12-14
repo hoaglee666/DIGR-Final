@@ -17,6 +17,7 @@ FetchContent_Declare(
     GIT_TAG 5.0
 )
 
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_MakeAvailable(raylib)
 
 # Application source files
