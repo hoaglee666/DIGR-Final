@@ -32,3 +32,19 @@ target_include_directories(dijkstra PRIVATE source)
 
 # Link raylib
 target_link_libraries(dijkstra PRIVATE raylib)
+
+# Automated tests for the Dijkstra engine (no window is opened).
+include(CTest)
+
+if(BUILD_TESTING)
+    add_executable(dijkstra_tests
+        tests/dijkstra_tests.cpp
+        source/graph.cpp
+        source/dijkstra.cpp
+    )
+
+    target_include_directories(dijkstra_tests PRIVATE source)
+    target_link_libraries(dijkstra_tests PRIVATE raylib)
+
+    add_test(NAME dijkstra_engine_tests COMMAND dijkstra_tests)
+endif()
