@@ -7,6 +7,7 @@ constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
 constexpr Rectangle PANEL = {940.0f, 92.0f, 320.0f, 570.0f};
 constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
 constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
+constexpr Rectangle SAMPLE_BUTTON = {650.0f, 20.0f, 150.0f, 48.0f};
 constexpr float NODE_RADIUS = 24.0f;
 
 void drawButton(Rectangle rect, const char* label, bool active = false) {
@@ -74,6 +75,7 @@ void drawInformationPanel(const GraphApp& graph) {
     DrawText("G: toggle graph direction", 960, 530, 14, GRAY);
     DrawText("D: delete selection", 960, 555, 14, GRAY);
     DrawText("C: clear graph", 960, 580, 14, GRAY);
+    DrawText("Load Sample: weighted detour", 960, 630, 14, GRAY);
     DrawText("Esc: cancel edge weight", 960, 605, 14, GRAY);
 }
 
@@ -94,6 +96,7 @@ void drawInterface(const GraphApp& graph, const EditorState& editor) {
     DrawText("DIJKSTRA VISUALIZER", 22, 29, 22, DARKGRAY);
     drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED", graph.directedMode);
     drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
+    drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
 
     DrawRectangleRounded(CANVAS, 0.02f, 8, RAYWHITE);
     DrawRectangleRounded(PANEL, 0.025f, 8, Color{246, 248, 251, 255});
