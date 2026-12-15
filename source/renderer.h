@@ -4,6 +4,9 @@
 #include "editor.h"
 #include "playback.h"
 
+void initializeRenderer();
+void shutdownRenderer();
+
 void drawInterface(const GraphApp& graph, const EditorState& editor,
                    const PlaybackState& playback);
 

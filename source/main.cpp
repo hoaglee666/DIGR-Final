@@ -1,14 +1,15 @@
 #include "editor.h"
 #include "playback.h"
 #include "renderer.h"
+#include "ui_layout.h"
 
 int main() {
-    constexpr int screenWidth = 1280;
-    constexpr int screenHeight = 720;
-
-    InitWindow(screenWidth, screenHeight, "Dijkstra Shortest Path Visualization");
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+    InitWindow(1600, 900, "Dijkstra Shortest Path Visualization");
+    SetWindowMinSize(1100, 700);
     SetExitKey(KEY_NULL); // Escape is used by the editor to cancel weight entry.
     SetTargetFPS(60);
+    initializeRenderer();
 
     GraphApp graph;
     EditorState editor;
@@ -23,10 +24,13 @@ int main() {
             updatePlayback(graph, playback);
 
         BeginDrawing();
+        BeginMode2D(getUiCamera());
         drawInterface(graph, editor, playback);
+        EndMode2D();
         EndDrawing();
     }
 
+    shutdownRenderer();
     CloseWindow();
     return 0;
 }
