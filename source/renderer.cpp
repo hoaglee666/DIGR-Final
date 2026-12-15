@@ -20,12 +20,12 @@ constexpr Color ACCENT = {92, 166, 255, 255};
 constexpr Color GREEN_ACCENT = {49, 199, 142, 255};
 constexpr Color ORANGE_ACCENT = {255, 166, 77, 255};
 
-constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
-constexpr Rectangle PANEL = {940.0f, 92.0f, 320.0f, 570.0f};
-constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
-constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
-constexpr Rectangle SAMPLE_BUTTON = {650.0f, 20.0f, 150.0f, 48.0f};
-constexpr Rectangle HELP_BUTTON = {284.0f, 24.0f, 32.0f, 32.0f};
+constexpr Rectangle CANVAS = {20.0f, 120.0f, 900.0f, 542.0f};
+constexpr Rectangle PANEL = {940.0f, 120.0f, 320.0f, 542.0f};
+constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
+constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
+constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
+constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_PANEL = {420.0f, 145.0f, 440.0f, 430.0f};
 constexpr float NODE_RADIUS = 24.0f;
 constexpr long long INF = std::numeric_limits<long long>::max() / 4;
@@ -120,20 +120,20 @@ void drawSelection(const GraphApp& graph, const EditorState& editor) {
 }
 
 void drawDistanceTable(const GraphApp& graph, const AlgorithmStep* step) {
-    DrawText("VERTEX", 960, 158, 16, MUTED);
-    DrawText("DISTANCE", 1040, 158, 16, MUTED);
-    DrawText("PREV", 1160, 158, 16, MUTED);
-    DrawLine(960, 184, 1240, 184, DIVIDER);
+    DrawText("VERTEX", 960, 184, 16, MUTED);
+    DrawText("DISTANCE", 1030, 184, 16, MUTED);
+    DrawText("PREV", 1160, 184, 16, MUTED);
+    DrawLine(960, 210, 1240, 210, DIVIDER);
     if (!step) {
-        DrawText("Press RUN to calculate the", 960, 207, 16, TEXT);
-        DrawText("shortest path. The live distance", 960, 232, 16, TEXT);
-        DrawText("table will appear here.", 960, 257, 16, TEXT);
+        DrawText("Press RUN to calculate the", 960, 232, 16, TEXT);
+        DrawText("shortest path. The live distance", 960, 257, 16, TEXT);
+        DrawText("table will appear here.", 960, 282, 16, TEXT);
         return;
     }
-    constexpr int visibleRows = 12;
+    constexpr int visibleRows = 10;
     const int count = std::min(static_cast<int>(graph.nodes.size()), visibleRows);
     for (int i = 0; i < count; ++i) {
-        const int y = 194 + i * 22;
+        const int y = 220 + i * 22;
         const bool finalized = i < static_cast<int>(step->visited.size()) && step->visited[i];
         const Color rowColor = finalized ? GREEN_ACCENT : TEXT;
         DrawText(graph.nodes[i].label.c_str(), 970, y, 16, rowColor);
@@ -149,37 +149,67 @@ void drawDistanceTable(const GraphApp& graph, const AlgorithmStep* step) {
     if (static_cast<int>(graph.nodes.size()) > visibleRows)
         DrawText(TextFormat("Showing %d of %d vertices", visibleRows,
                             static_cast<int>(graph.nodes.size())),
-                 960, 464, 14, MUTED);
+                 960, 448, 14, MUTED);
+}
+
+void drawWrappedText(const std::string& text, int x, int& y, int maxWidth,
+                    int fontSize, int lineHeight, Color color) {
+    std::string line;
+    std::string word;
+    for (std::size_t i = 0; i <= text.size(); ++i) {
+        const char ch = i < text.size() ? text[i] : ' ';
+        if (ch == ' ') {
+            if (!word.empty()) {
+                const std::string candidate = line.empty() ? word : line + " " + word;
+                if (!line.empty() && MeasureText(candidate.c_str(), fontSize) > maxWidth) {
+                    DrawText(line.c_str(), x, y, fontSize, color);
+                    y += lineHeight;
+                    line = word;
+                } else {
+                    line = candidate;
+                }
+                word.clear();
+            }
+        } else {
+            word.push_back(ch);
+        }
+    }
+    if (!line.empty()) {
+        DrawText(line.c_str(), x, y, fontSize, color);
+        y += lineHeight;
+    }
 }
 
 void drawInformationPanel(const GraphApp& graph, const PlaybackState& playback) {
     DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
-    DrawText("DIJKSTRA STATE", 960, 112, 21, TEXT);
-    DrawLine(960, 143, 1240, 143, DIVIDER);
+    DrawText("DIJKSTRA STATE", 960, 140, 21, TEXT);
+    DrawLine(960, 170, 1240, 170, DIVIDER);
     const AlgorithmStep* step = currentStep(playback);
     drawDistanceTable(graph, step);
-    DrawLine(960, 480, 1240, 480, DIVIDER);
-    DrawText("CURRENT STEP", 960, 498, 19, TEXT);
+    DrawLine(960, 470, 1240, 470, DIVIDER);
+    DrawText("CURRENT STEP", 960, 488, 19, TEXT);
     if (step) {
         const int total = static_cast<int>(playback.result.steps.size());
         DrawText(TextFormat("STEP %d / %d", playback.stepIndex + 1, total),
-                 960, 528, 16, ACCENT);
-        std::string remaining = step->description;
-        int y = 555;
-        while (!remaining.empty() && y <= 640) {
-            std::size_t split = remaining.find_last_of(' ', 34);
-            if (split == std::string::npos || split == 0)
-                split = std::min<std::size_t>(34, remaining.size());
-            const std::string line = remaining.substr(0, split);
-            DrawText(line.c_str(), 960, y, 15, TEXT);
-            remaining.erase(0, split);
-            while (!remaining.empty() && remaining.front() == ' ') remaining.erase(0, 1);
-            y += 20;
+                 960, 518, 16, ACCENT);
+
+        std::string description = step->description;
+        const std::string totalMarker = " Total distance";
+        const std::size_t totalPos = description.find(totalMarker);
+        int y = 546;
+        if (totalPos != std::string::npos) {
+            const std::string pathLine = description.substr(0, totalPos);
+            const std::string distanceLine = description.substr(totalPos + 1);
+            drawWrappedText(pathLine, 960, y, 278, 15, 20, TEXT);
+            y += 3;
+            drawWrappedText(distanceLine, 960, y, 278, 15, 20, ACCENT);
+        } else {
+            drawWrappedText(description, 960, y, 278, 15, 20, TEXT);
         }
     } else {
-        DrawText("No algorithm steps yet.", 960, 530, 16, TEXT);
-        DrawText("Choose a source and target,", 960, 556, 16, MUTED);
-        DrawText("then press RUN.", 960, 581, 16, MUTED);
+        DrawText("No algorithm steps yet.", 960, 520, 16, TEXT);
+        DrawText("Choose a source and target,", 960, 546, 16, MUTED);
+        DrawText("then press RUN.", 960, 571, 16, MUTED);
     }
 }
 
@@ -213,23 +243,30 @@ void drawHelpPopup() {
 }
 
 void drawToolbar(const GraphApp& graph, const PlaybackState& playback) {
-    DrawRectangle(0, 0, 1280, 82, TOOLBAR);
-    DrawText("DIJKSTRA VISUALIZER", 22, 28, 23, TEXT);
-    DrawCircleV({300, 40}, 16.0f, BUTTON_BG);
-    DrawCircleLines(300, 40, 16.0f, Color{105, 133, 166, 255});
-    DrawText("?", 294, 27, 23, TEXT);
+    DrawRectangle(0, 0, 1280, 108, TOOLBAR);
+    DrawText("DIJKSTRA VISUALIZER", 22, 17, 23, TEXT);
+    DrawText("SHORTEST PATH LAB", 24, 39, 11, MUTED);
 
+    // The help control is in its own top-right position, clear of the title.
+    DrawCircleV({1246, 28}, 16.0f, BUTTON_BG);
+    DrawCircleLines(1246, 28, 16.0f, Color{105, 133, 166, 255});
+    DrawText("?", 1240, 15, 23, TEXT);
+
+    // Graph-editing actions are grouped on the left.
     drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED", graph.directedMode);
-    drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
     drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
+    drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
+
+    // Space between graph actions and playback controls is intentionally
+    // reserved for a future LOAD FILE action.
     const std::string speed = playback.speedLevel == 0 ? "SPEED 0.5x" :
                               playback.speedLevel == 1 ? "SPEED 1x" : "SPEED 2x";
-    drawButton({805, 20, 71, 48}, speed.c_str());
-    drawButton({881, 20, 71, 48}, "RUN", false, true);
-    drawButton({957, 20, 71, 48}, playback.isPlaying ? "PAUSE" : "PLAY", playback.isPlaying);
-    drawButton({1033, 20, 71, 48}, "PREV");
-    drawButton({1109, 20, 71, 48}, "NEXT");
-    drawButton({1185, 20, 71, 48}, "RESET");
+    drawButton({650, 58, 85, 42}, speed.c_str());
+    drawButton({745, 58, 70, 42}, "RUN", false, true);
+    drawButton({825, 58, 70, 42}, playback.isPlaying ? "PAUSE" : "PLAY", playback.isPlaying);
+    drawButton({905, 58, 65, 42}, "PREV");
+    drawButton({980, 58, 65, 42}, "NEXT");
+    drawButton({1055, 58, 70, 42}, "RESET");
 }
 }
 
