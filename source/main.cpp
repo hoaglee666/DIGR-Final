@@ -9,6 +9,7 @@ int main() {
     SetWindowMinSize(1100, 700);
     SetExitKey(KEY_NULL); // Escape is used by the editor to cancel weight entry.
     SetTargetFPS(60);
+    initializeRenderer();
 
     GraphApp graph;
     EditorState editor;
@@ -29,6 +30,7 @@ int main() {
         EndDrawing();
     }
 
+    shutdownRenderer();
     CloseWindow();
     return 0;
 }
