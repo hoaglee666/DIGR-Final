@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "ui_theme.h"
 
 #include <algorithm>
 #include <limits>
@@ -30,13 +31,42 @@ constexpr Rectangle HELP_PANEL = {420.0f, 145.0f, 440.0f, 430.0f};
 constexpr float NODE_RADIUS = 24.0f;
 constexpr long long INF = std::numeric_limits<long long>::max() / 4;
 
+namespace {
+Font interfaceFont{};
+bool customInterfaceFontLoaded = false;
+
+void drawText(const char* text, int x, int y, int fontSize, Color color) {
+    DrawTextEx(interfaceFont, text, {static_cast<float>(x), static_cast<float>(y)},
+               static_cast<float>(fontSize), UI_TEXT_SPACING, color);
+}
+
+int measureText(const char* text, int fontSize) {
+    return static_cast<int>(MeasureTextEx(interfaceFont, text,
+        static_cast<float>(fontSize), UI_TEXT_SPACING).x);
+}
+}
+
+void initializeRenderer() {
+    interfaceFont = GetFontDefault();
+    customInterfaceFontLoaded = false;
+    if (FileExists(UI_FONT_PATH)) {
+        interfaceFont = LoadFontEx(UI_FONT_PATH, UI_FONT_BASE_SIZE, nullptr, 0);
+        customInterfaceFontLoaded = true;
+    }
+}
+
+void shutdownRenderer() {
+    if (customInterfaceFontLoaded) UnloadFont(interfaceFont);
+    customInterfaceFontLoaded = false;
+}
+
 void drawButton(Rectangle rect, const char* label, bool active = false, bool primary = false) {
     const Color fill = primary ? Color{43, 112, 190, 255} :
                        active ? Color{35, 126, 103, 255} : BUTTON_BG;
     DrawRectangleRounded(rect, 0.2f, 8, fill);
     const int fontSize = rect.width < 80.0f ? 13 : 16;
-    const int width = MeasureText(label, fontSize);
-    DrawText(label, static_cast<int>(rect.x + (rect.width - width) / 2),
+    const int width = measureText(label, fontSize);
+    drawText(label, static_cast<int>(rect.x + (rect.width - width) / 2),
              static_cast<int>(rect.y + (rect.height - fontSize) / 2 - 1),
              fontSize, TEXT);
 }
