@@ -34,7 +34,7 @@ void drawButton(Rectangle rect, const char* label, bool active = false, bool pri
     const Color fill = primary ? Color{43, 112, 190, 255} :
                        active ? Color{35, 126, 103, 255} : BUTTON_BG;
     DrawRectangleRounded(rect, 0.2f, 8, fill);
-    const int fontSize = 16;
+    const int fontSize = rect.width < 80.0f ? 13 : 16;
     const int width = MeasureText(label, fontSize);
     DrawText(label, static_cast<int>(rect.x + (rect.width - width) / 2),
              static_cast<int>(rect.y + (rect.height - fontSize) / 2 - 1),
