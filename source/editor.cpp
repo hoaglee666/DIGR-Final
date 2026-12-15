@@ -9,7 +9,7 @@ constexpr Rectangle CANVAS = {20.0f, 92.0f, 900.0f, 570.0f};
 constexpr Rectangle MODE_BUTTON = {330.0f, 20.0f, 170.0f, 48.0f};
 constexpr Rectangle CLEAR_BUTTON = {515.0f, 20.0f, 125.0f, 48.0f};
 constexpr Rectangle SAMPLE_BUTTON = {650.0f, 20.0f, 150.0f, 48.0f};
-constexpr Rectangle HELP_BUTTON = {270.0f, 24.0f, 42.0f, 40.0f};
+constexpr Rectangle HELP_BUTTON = {284.0f, 24.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_CLOSE_BUTTON = {830.0f, 155.0f, 30.0f, 30.0f};
 
 bool insideCanvas(Vector2 point) {
