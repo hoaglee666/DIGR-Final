@@ -344,8 +344,8 @@ void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
   drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
   drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
 
-  // Space between graph actions and playback controls is intentionally
-  // reserved for a future LOAD FILE action.
+  drawButton({455, 58, 80, 42}, "SAVE");
+  drawButton({540, 58, 80, 42}, "LOAD");
   const std::string speed = playback.speedLevel == 0   ? "SPEED 0.5x"
                             : playback.speedLevel == 1 ? "SPEED 1x"
                                                        : "SPEED 2x";
@@ -412,6 +412,16 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
     drawEdgeEditor(graph, editor);
   if (editor.editingEdgeWeight)
     drawEdgeWeightDialog(editor);
+  if (editor.editingGraphFilePath) {
+    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
+    DrawRectangleRounded({350, 255, 580, 210}, 0.04f, 8, PANEL_BG);
+    drawText(editor.graphFileSaveMode ? "SAVE GRAPH" : "LOAD GRAPH", 390, 280, 23, TEXT);
+    DrawRectangleRounded({390, 325, 500, 44}, 0.08f, 8, PANEL_ALT);
+    const std::string shown = editor.graphFilePath.empty() ? "_" : editor.graphFilePath;
+    drawText(shown.c_str(), 405, 335, 19, TEXT);
+    drawText("Enter = confirm     Esc = cancel", 390, 390, 16, MUTED);
+    drawText("Use a .txt path, for example: my_graph.txt", 390, 420, 14, MUTED);
+  }
   if (editor.editingNodeLabel) {
     DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
     DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
