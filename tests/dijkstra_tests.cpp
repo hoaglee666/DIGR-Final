@@ -163,6 +163,14 @@ void testCustomVertexLabels() {
     expect(graph.nodes.back().label != "Finish",
            "custom labels: new vertices receive an unused default label",
            "A newly created vertex must not duplicate an existing label.");
+
+    GraphApp caseInsensitive;
+    addVertices(caseInsensitive, 1);
+    caseInsensitive.renameNode(0, "a");
+    caseInsensitive.addNode({100.0f, 100.0f});
+    expect(caseInsensitive.nodes[1].label != "A",
+           "custom labels: default labels avoid case-insensitive collisions",
+           "A custom lowercase 'a' must prevent the default uppercase 'A'.");
 }
 
 void testInvalidInputs() {
