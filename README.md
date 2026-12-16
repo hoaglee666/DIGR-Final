@@ -178,3 +178,12 @@ Select **LOAD SAMPLE** to open the graph chooser. It includes:
 - **Random graph**: generates 5-50 vertices and a random number of edges (at least n-1, up to the 150-edge program limit). Every generation randomly chooses directed or undirected mode, scatters vertices across the canvas, selects distinct random source and target vertices, and assigns weights from 1 to 20. A randomized path is created between the endpoints first, guaranteeing that Dijkstra has a route to calculate. Graph size, layout, connections, weights, direction, and endpoints can all change between runs.
 
 The application explicitly enables the normal system mouse cursor at startup.
+
+
+## Vertex and edge colors
+
+Every new vertex receives a distinct color automatically, whether created
+manually with a left-click or generated as part of a random graph. Edges use
+a blend of their endpoint colors, and their weight markers use the same color
+family. The source and target keep their special green and red fills. Imported
+vertices also receive colors when displayed.
