@@ -21,6 +21,7 @@ struct Edge {
     int weight;
     bool directed;
     bool bidirectional = false;
+    bool reversed = false;
 };
 
 struct GraphApp {
