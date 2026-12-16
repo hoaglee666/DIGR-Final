@@ -6,6 +6,8 @@
 int main() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1600, 900, "Dijkstra Shortest Path Visualization");
+    EnableCursor();
+    SetMouseCursor(MOUSE_CURSOR_DEFAULT);
     SetWindowMinSize(1100, 700);
     SetExitKey(KEY_NULL); // Escape is used by the editor to cancel weight entry.
     SetTargetFPS(60);
@@ -17,7 +19,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         const bool modalWasOpen =
-            editor.showHelp || editor.editingEdgeWeight || editor.editingNodeLabel ||
+            editor.showHelp || editor.showSampleMenu || editor.editingEdgeWeight || editor.editingNodeLabel ||
             editor.editingGraphFilePath || editor.enteringWeight;
         updateEditor(graph, editor);
 
