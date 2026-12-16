@@ -182,7 +182,7 @@ std::vector<PrintedNumber> readPrintedNumbers(
             if (digits.empty()) continue;
             const float certainty =
                 iterator->Confidence(tesseract::RIL_WORD) / 100.0f;
-            if (certainty < 0.30f) continue;
+            if (certainty < 0.15f) continue;
 
             int left = 0, top = 0, right = 0, bottom = 0;
             if (!iterator->BoundingBox(tesseract::RIL_WORD,
@@ -211,13 +211,24 @@ void assignPrintedWeights(const cv::Mat& gray,
                           std::vector<EdgeCandidate>& edges) {
     const std::vector<PrintedNumber> numbers =
         readPrintedNumbers(gray, vertices);
+    if (numbers.empty() || edges.empty()) return;
+
+    // Weight labels are often printed well above or below an edge. Use a
+    // scale-aware proximity radius rather than the old narrow edge corridor.
+    const float maxLabelDistance = std::max(
+        30.0f, static_cast<float>(std::min(gray.cols, gray.rows)) * 0.07f);
 
     for (const PrintedNumber& number : numbers) {
         int bestEdge = -1;
-        float bestScore = std::numeric_limits<float>::max();
+        float bestDistance = std::numeric_limits<float>::max();
 
         for (int i = 0; i < static_cast<int>(edges.size()); ++i) {
             const EdgeCandidate& edge = edges[i];
+            if (edge.u < 0 || edge.v < 0 ||
+                edge.u >= static_cast<int>(vertices.size()) ||
+                edge.v >= static_cast<int>(vertices.size()))
+                continue;
+
             const cv::Point2f a(vertices[edge.u].center.x,
                                 vertices[edge.u].center.y);
             const cv::Point2f b(vertices[edge.v].center.x,
@@ -226,30 +237,23 @@ void assignPrintedWeights(const cv::Mat& gray,
             const float lengthSquared = delta.dot(delta);
             if (lengthSquared < 1.0f) continue;
 
-            const float t = (number.center - a).dot(delta) / lengthSquared;
-            // Ignore labels at the node ends: these are more likely to be
-            // vertex annotations or arrowhead artifacts than edge weights.
-            if (t < 0.06f || t > 0.94f) continue;
-            const cv::Point2f projection = a + delta * t;
-            const float perpendicular = cv::norm(number.center - projection);
-            const float allowedOffset = std::max(
-                24.0f, std::max(vertices[edge.u].radius,
-                                vertices[edge.v].radius) * 1.35f);
-            if (perpendicular > allowedOffset) continue;
+            // Find the closest point on the finite edge segment.
+            const float projection =
+                (number.center - a).dot(delta) / lengthSquared;
+            const float t = std::clamp(projection, 0.0f, 1.0f);
+            const cv::Point2f closestPoint = a + delta * t;
+            const float distance = cv::norm(number.center - closestPoint);
 
-            // Prefer the closest edge corridor, with a small preference for
-            // higher-confidence OCR. This also handles multiple nearby edges.
-            const float score = perpendicular - number.confidence * 2.0f;
-            if (score < bestScore) {
-                bestScore = score;
+            if (distance < bestDistance) {
+                bestDistance = distance;
                 bestEdge = i;
             }
         }
 
-        if (bestEdge >= 0) {
+        // Only numbers near an edge are weights. If multiple edges are
+        // nearby, the closest edge receives the number.
+        if (bestEdge >= 0 && bestDistance <= maxLabelDistance) {
             EdgeCandidate& edge = edges[bestEdge];
-            // Keep the strongest reading if more than one OCR token maps to
-            // the same connection.
             if (number.confidence > edge.weightConfidence) {
                 edge.weight = number.value;
                 edge.weightConfidence = number.confidence;
