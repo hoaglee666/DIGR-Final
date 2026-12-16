@@ -319,8 +319,18 @@ bool loadEdgeList(std::istream& input, GraphApp& loaded,
             error = "An edge has an invalid endpoint or negative weight.";
             return false;
         }
+        for (const Edge& existing : loaded.edges) {
+            const bool duplicate = directed
+                ? existing.u == from && existing.v == to
+                : ((existing.u == from && existing.v == to) ||
+                   (existing.u == to && existing.v == from));
+            if (duplicate) {
+                error = "The edge list contains a duplicate edge.";
+                return false;
+            }
+        }
         if (!loaded.addEdge(from, to, weight)) {
-            error = "The edge list contains a duplicate edge or exceeds the edge limit.";
+            error = "The edge list exceeds the edge limit.";
             return false;
         }
     }
