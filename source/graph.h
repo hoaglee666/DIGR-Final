@@ -20,6 +20,7 @@ struct Edge {
     int v;
     int weight;
     bool directed;
+    bool bidirectional = false;
 };
 
 struct GraphApp {
