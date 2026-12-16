@@ -135,6 +135,30 @@ void testDetectsArrowheadDirection() {
     }
 }
 
+void testIgnoresArrowheadNearEndpointRing() {
+    cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
+    drawNodes(image);
+    cv::line(image, {78, 120}, {282, 120}, cv::Scalar(0), 3, cv::LINE_AA);
+    const std::vector<cv::Point> realArrow = {
+        {255, 120}, {225, 102}, {225, 138}
+    };
+    cv::fillConvexPoly(image, realArrow, cv::Scalar(0), cv::LINE_AA);
+    // A second, unrelated triangular mark close to the left vertex must not
+    // make this connection appear bidirectional.
+    const std::vector<cv::Point> nearbyMark = {
+        {86, 120}, {105, 105}, {105, 135}
+    };
+    cv::fillConvexPoly(image, nearbyMark, cv::Scalar(0), cv::LINE_AA);
+
+    const auto edges = detectEdgeCandidates(image, horizontalVertices());
+    expect(edges.size() == 1, "endpoint-noise test should keep one edge");
+    if (!edges.empty()) {
+        expect(edges[0].directed, "the real arrowhead should remain detected");
+        expect(!edges[0].reversed && !edges[0].bidirectional,
+               "an arrow-like mark beside a node must not reverse direction");
+    }
+}
+
 void testDoesNotInventEdgeWithoutConnection() {
     cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
@@ -174,6 +198,7 @@ int main() {
     testDetectsCurvedEdgeBelowAxis();
     testDetectsBroadCurvedEdge();
     testDetectsArrowheadDirection();
+    testIgnoresArrowheadNearEndpointRing();
     testDoesNotInventEdgeWithoutConnection();
     testRejectsUnrelatedCurve();
     testRejectsInvalidInput();
