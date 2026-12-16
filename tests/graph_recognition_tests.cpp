@@ -98,6 +98,25 @@ void testDetectsCurvedEdgeBelowAxis() {
            "a single downward-bowed curve should produce one edge candidate");
 }
 
+void testDetectsBroadCurvedEdge() {
+    cv::Mat image(320, 420, CV_8UC1, cv::Scalar(255));
+    const std::vector<VertexCandidate> vertices = {
+        {{55.0f, 150.0f}, 22.0f}, {{365.0f, 150.0f}, 22.0f}
+    };
+    cv::circle(image, {55, 150}, 22, cv::Scalar(0), 3, cv::LINE_AA);
+    cv::circle(image, {365, 150}, 22, cv::Scalar(0), 3, cv::LINE_AA);
+    // The curve bows 105 pixels away from the chord. This exceeds the
+    // previous detector's effective 45-pixel sagitta limit.
+    const std::vector<cv::Point> curve = {
+        {78, 150}, {115, 75}, {210, 45}, {305, 75}, {342, 150}
+    };
+    cv::polylines(image, curve, false, cv::Scalar(0), 3, cv::LINE_AA);
+
+    const auto edges = detectEdgeCandidates(image, vertices);
+    expect(edges.size() == 1,
+           "a broad arc should be detected as one edge candidate");
+}
+
 void testDoesNotInventEdgeWithoutConnection() {
     cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
@@ -135,6 +154,7 @@ int main() {
     testDetectsStraightEdge();
     testDetectsCurvedEdgeAboveAxis();
     testDetectsCurvedEdgeBelowAxis();
+    testDetectsBroadCurvedEdge();
     testDoesNotInventEdgeWithoutConnection();
     testRejectsUnrelatedCurve();
     testRejectsInvalidInput();
