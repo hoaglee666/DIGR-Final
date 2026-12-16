@@ -265,3 +265,24 @@ ctest --test-dir build --output-on-failure
 
 The CMake build now includes `graph_recognition_tests`, which checks detection
 of synthetic circular vertices and invalid input handling.
+
+### Vertex and edge review workflow
+
+After importing the reference image, press **V** to detect circular vertex
+candidates. Review the orange markers: click a marker to remove a false
+detection, click elsewhere on the image to add a missing vertex, then press
+**Enter** to replace the current graph with the reviewed vertices. Press
+**Esc** to cancel without changing the graph.
+
+Once vertices have been imported, press **E** to detect possible straight
+connections between them. Orange lines are proposed edges; click a proposed
+line to remove a false detection. Press **Enter** to import the remaining
+connections with a default weight of 1, or **Esc** to cancel. Imported edges
+follow the graph's current directed/undirected mode. Review edge direction and
+weights with the existing edge editor after importing.
+
+Edge recognition currently uses Canny edge detection and the probabilistic
+Hough line transform, then matches line segments to pairs of known vertices.
+It is an initial straight-edge detector: it does not yet read weight labels,
+infer arrow direction from image arrowheads, or reliably detect curved edges.
+
