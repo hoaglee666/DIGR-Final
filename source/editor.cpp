@@ -2,7 +2,7 @@
 #include "ui_layout.h"
 
 #include <cmath>
-#include <string>
+#include <string>\n#include <stdexcept>
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
@@ -15,6 +15,8 @@ constexpr Rectangle HELP_CLOSE_BUTTON = {909.0f, 124.0f, 32.0f, 32.0f};
 constexpr Rectangle EDGE_DIRECTION_BUTTON = {640.0f, 535.0f, 240.0f, 34.0f};
 constexpr Rectangle EDGE_WEIGHT_BUTTON = {640.0f, 580.0f, 112.0f, 34.0f};
 constexpr Rectangle EDGE_EDITOR_CLOSE = {855.0f, 490.0f, 28.0f, 28.0f};
+constexpr Rectangle WEIGHT_SAVE_BUTTON = {650.0f, 405.0f, 90.0f, 30.0f};
+constexpr Rectangle WEIGHT_CANCEL_BUTTON = {755.0f, 405.0f, 90.0f, 30.0f};
 
 bool insideCanvas(Vector2 point) {
     return CheckCollisionPointRec(point, CANVAS);
@@ -141,6 +143,64 @@ void setEditorStatus(EditorState& editor, const std::string& message) {
 void updateEditor(GraphApp& graph, EditorState& editor) {
     const float dt = GetFrameTime();
     if (editor.statusTime > 0.0f) editor.statusTime -= dt;
+    const Vector2 mouse = getLogicalMousePosition();
+
+    // The edit-weight dialog is modal: consume all input here so the graph
+    // and toolbar cannot receive clicks while it is open.
+    if (editor.editingEdgeWeight) {
+        const auto cancelEdit = [&]() {
+            editor.editingEdgeWeight = false;
+            editor.edgeWeightInput.clear();
+            setEditorStatus(editor, "Weight edit cancelled.");
+        };
+        const auto saveEdit = [&]() {
+            if (editor.selectedEdge < 0 ||
+                editor.selectedEdge >= static_cast<int>(graph.edges.size())) {
+                cancelEdit();
+                return;
+            }
+            try {
+                if (editor.edgeWeightInput.empty())
+                    throw std::invalid_argument("empty weight");
+                const int newWeight = std::stoi(editor.edgeWeightInput);
+                graph.edges[editor.selectedEdge].weight = newWeight;
+                editor.editingEdgeWeight = false;
+                editor.edgeWeightInput.clear();
+                setEditorStatus(editor, "Edge weight updated.");
+            } catch (...) {
+                setEditorStatus(editor, "Enter a valid non-negative whole number.");
+            }
+        };
+
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            cancelEdit();
+            return;
+        }
+        if (IsKeyPressed(KEY_ENTER)) {
+            saveEdit();
+            return;
+        }
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (CheckCollisionPointRec(mouse, WEIGHT_SAVE_BUTTON)) {
+                saveEdit();
+                return;
+            }
+            if (CheckCollisionPointRec(mouse, WEIGHT_CANCEL_BUTTON)) {
+                cancelEdit();
+                return;
+            }
+        }
+        if (IsKeyPressed(KEY_BACKSPACE) && !editor.edgeWeightInput.empty())
+            editor.edgeWeightInput.pop_back();
+        int character = GetCharPressed();
+        while (character > 0) {
+            if (character >= '0' && character <= '9' &&
+                editor.edgeWeightInput.size() < 9)
+                editor.edgeWeightInput.push_back(static_cast<char>(character));
+            character = GetCharPressed();
+        }
+        return;
+    }
 
     if (editor.enteringWeight) {
         handleWeightInput(graph, editor);
@@ -177,11 +237,24 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
                 return;
             }
             if (CheckCollisionPointRec(mouse, EDGE_DIRECTION_BUTTON)) {
-                graph.edges[editor.selectedEdge].directed =
-                    !graph.edges[editor.selectedEdge].directed;
-                setEditorStatus(editor, graph.edges[editor.selectedEdge].directed
-                    ? "Selected edge is now directed."
-                    : "Selected edge is now undirected.");
+                Edge& edge = graph.edges[editor.selectedEdge];
+                if (!edge.directed) {
+                    edge.directed = true;
+                    edge.bidirectional = false;
+                    edge.reversed = false;
+                    setEditorStatus(editor, "Edge direction: A -> B.");
+                } else if (!edge.reversed && !edge.bidirectional) {
+                    edge.reversed = true;
+                    setEditorStatus(editor, "Edge direction: B -> A.");
+                } else if (edge.reversed && !edge.bidirectional) {
+                    edge.bidirectional = true;
+                    setEditorStatus(editor, "Edge direction: A <-> B.");
+                } else {
+                    edge.directed = false;
+                    edge.bidirectional = false;
+                    edge.reversed = false;
+                    setEditorStatus(editor, "Edge is now undirected: A - B.");
+                }
                 return;
             }
             if (CheckCollisionPointRec(mouse, EDGE_WEIGHT_BUTTON)) {
