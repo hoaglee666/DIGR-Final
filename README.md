@@ -264,7 +264,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 The CMake build now includes `graph_recognition_tests`, which checks circular
-vertex detection, straight and curved edge detection, disconnected marks, and
+vertex detection, straight and broad curved edge detection, disconnected marks, and
 invalid input handling.
 
 ### Vertex and edge review workflow
