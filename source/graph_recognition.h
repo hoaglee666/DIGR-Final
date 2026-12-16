@@ -29,6 +29,7 @@ bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
                           std::string& error);
 
 // A proposed connection between two entries in the vertex-candidate array.
+// Curved and straight connections share this topology-only result type.
 struct EdgeCandidate {
     int u = -1;
     int v = -1;
@@ -41,8 +42,9 @@ std::vector<VertexCandidate> detectVertexCandidates(
     const cv::Mat& grayscale,
     const VertexDetectionSettings& settings = {});
 
-// Detects straight line segments connecting pairs of known vertices.
-// u/v are indices into the supplied vertex list. Results are suggestions only.
+// Detects straight and gently-to-moderately curved connections between pairs
+// of known vertices. u/v are indices into the supplied vertex list.
+// Results are suggestions only; the graph is never modified.
 std::vector<EdgeCandidate> detectEdgeCandidates(
     const cv::Mat& grayscale,
     const std::vector<VertexCandidate>& vertices);
