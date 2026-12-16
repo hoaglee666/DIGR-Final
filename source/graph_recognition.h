@@ -28,10 +28,23 @@ struct VertexDetectionSettings {
 bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
                           std::string& error);
 
+// A proposed connection between two entries in the vertex-candidate array.
+struct EdgeCandidate {
+    int u = -1;
+    int v = -1;
+    float confidence = 0.0f;
+};
+
 // Finds circular vertex candidates in a preprocessed grayscale image.
 // This function only returns suggestions; it never modifies the graph.
 std::vector<VertexCandidate> detectVertexCandidates(
     const cv::Mat& grayscale,
     const VertexDetectionSettings& settings = {});
+
+// Detects straight line segments connecting pairs of known vertices.
+// u/v are indices into the supplied vertex list. Results are suggestions only.
+std::vector<EdgeCandidate> detectEdgeCandidates(
+    const cv::Mat& grayscale,
+    const std::vector<VertexCandidate>& vertices);
 
 #endif
