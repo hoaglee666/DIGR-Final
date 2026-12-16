@@ -13,6 +13,9 @@ struct EditorState {
 
     bool enteringWeight = false;
     bool showHelp = false;
+    bool showEdgeEditor = false;
+    bool editingEdgeWeight = false;
+    std::string edgeWeightInput;
     std::string weightInput;
 
     std::string statusMessage = "Left-click empty canvas to add a vertex.";
