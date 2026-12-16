@@ -442,6 +442,65 @@ void testRandomGraphCustomCounts() {
     expect(!graph.generateRandomGraph(8, 151, &error) && !error.empty(),
            "random graph: rejects edge counts above the limit", error);
 }
+void testInvalidGraphStructure() {
+    GraphApp selfLoop;
+    addVertices(selfLoop, 2);
+    selfLoop.edges.push_back({0, 0, 3, true});
+    selfLoop.startNode = 0;
+    selfLoop.targetNode = 1;
+    const DijkstraResult selfLoopResult = runDijkstra(selfLoop);
+    expect(!selfLoopResult.valid &&
+               selfLoopResult.error.find("self-loops") != std::string::npos,
+           "validation: rejects self-loop edges",
+           "Expected a clear self-loop validation error.");
+
+    GraphApp duplicate;
+    addVertices(duplicate, 2);
+    duplicate.edges.push_back({0, 1, 3, true});
+    duplicate.edges.push_back({0, 1, 5, true});
+    duplicate.startNode = 0;
+    duplicate.targetNode = 1;
+    const DijkstraResult duplicateResult = runDijkstra(duplicate);
+    expect(!duplicateResult.valid &&
+               duplicateResult.error.find("duplicate") != std::string::npos,
+           "validation: rejects duplicate directed edges",
+           "Expected a clear duplicate-edge validation error.");
+
+    GraphApp invalidDirectionFlags;
+    addVertices(invalidDirectionFlags, 2);
+    invalidDirectionFlags.edges.push_back({0, 1, 3, false, false, true});
+    invalidDirectionFlags.startNode = 0;
+    invalidDirectionFlags.targetNode = 1;
+    const DijkstraResult flagsResult = runDijkstra(invalidDirectionFlags);
+    expect(!flagsResult.valid &&
+               flagsResult.error.find("direction flags") != std::string::npos,
+           "validation: rejects direction flags on undirected edges",
+           "Expected a clear direction-flag validation error.");
+}
+
+void testDuplicateEdgeListImport() {
+    const std::string path = "dijkstra_duplicate_edge_list_test.txt";
+    {
+        std::ofstream output(path);
+        output << "EDGE_LIST 3 2 UNDIRECTED\n"
+               << "1 2 4\n"
+               << "2 1 7\n";
+    }
+
+    GraphApp existing;
+    addVertices(existing, 1);
+    existing.renameNode(0, "Keep");
+    std::string error;
+    const bool loaded = loadGraphFromFile(existing, path, error);
+    expect(!loaded && error.find("duplicate") != std::string::npos,
+           "edge list import: rejects reversed duplicate in undirected graph",
+           error);
+    expect(existing.nodes.size() == 1 && existing.nodes[0].label == "Keep",
+           "edge list import: duplicate input does not replace current graph",
+           "The existing graph should remain unchanged.");
+    std::remove(path.c_str());
+}
+
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
@@ -494,6 +553,8 @@ int main() {
     testInvalidMatrixImportDoesNotReplaceGraph();
     testBuiltInSamplesAndRandomGraph();
     testRandomGraphCustomCounts();
+    testInvalidGraphStructure();
+    testDuplicateEdgeListImport();
     testInvalidInputs();
 
     if (failures == 0) {
