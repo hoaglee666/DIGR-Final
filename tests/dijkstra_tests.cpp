@@ -176,6 +176,82 @@ void testCustomVertexLabels() {
            "A custom lowercase 'a' must prevent the default uppercase 'A'.");
 }
 
+
+void testGraphFileRoundTrip() {
+    const std::string path = "dijkstra_graph_io_test.txt";
+    GraphApp original;
+    original.directedMode = true;
+    original.addNode({123.25f, 234.5f});
+    original.addNode({456.75f, 345.125f});
+    original.renameNode(0, "Start Node");
+    original.renameNode(1, "Finish");
+    original.addEdge(0, 1, 17);
+    original.edges[0].bidirectional = true;
+    original.edges[0].reversed = true;
+    original.startNode = 0;
+    original.targetNode = 1;
+
+    std::string error;
+    const bool saved = saveGraphToFile(original, path, error);
+    expect(saved, "graph file: saves a valid graph", error);
+
+    GraphApp loaded;
+    const bool opened = loadGraphFromFile(loaded, path, error);
+    expect(opened, "graph file: loads a saved graph", error);
+    if (opened) {
+        expect(loaded.directedMode && loaded.nodes.size() == 2 &&
+                   loaded.edges.size() == 1,
+               "graph file: restores graph mode and counts",
+               "Expected a directed graph with two vertices and one edge.");
+        expect(loaded.nodes[0].label == "Start Node" &&
+                   loaded.nodes[1].label == "Finish",
+               "graph file: restores custom vertex labels",
+               "Vertex labels were not preserved.");
+        expect(loaded.nodes[0].pos.x == 123.25f &&
+                   loaded.nodes[1].pos.y == 345.125f,
+               "graph file: restores vertex positions",
+               "Vertex positions were not preserved.");
+        expect(loaded.edges[0].weight == 17 &&
+                   loaded.edges[0].directed &&
+                   loaded.edges[0].bidirectional &&
+                   loaded.edges[0].reversed,
+               "graph file: restores edge weight and direction settings",
+               "Edge properties were not preserved.");
+        expect(loaded.startNode == 0 && loaded.targetNode == 1,
+               "graph file: restores source and target",
+               "Source/target selection was not preserved.");
+    }
+    std::remove(path.c_str());
+}
+
+void testInvalidGraphFileDoesNotReplaceGraph() {
+    const std::string path = "dijkstra_graph_io_invalid_test.txt";
+    {
+        std::ofstream output(path);
+        output << "DIGRAPH 1\\n"
+               << "MODE 0\\n"
+               << "NODES 2\\n"
+               << "NODE \\"A\\" 100 100\\n"
+               << "NODE \\"a\\" 200 100\\n"
+               << "EDGES 0\\n"
+               << "SELECTION -1 -1\\n";
+    }
+
+    GraphApp existing;
+    existing.addNode({50.0f, 60.0f});
+    existing.renameNode(0, "Keep");
+    std::string error;
+    const bool loaded = loadGraphFromFile(existing, path, error);
+
+    expect(!loaded && !error.empty(),
+           "graph file: rejects duplicate labels ignoring case",
+           "Expected the invalid file to be rejected.");
+    expect(existing.nodes.size() == 1 && existing.nodes[0].label == "Keep",
+           "graph file: failed load leaves current graph unchanged",
+           "The original graph must remain intact after a failed load.");
+    std::remove(path.c_str());
+}
+
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
@@ -220,6 +296,8 @@ int main() {
     testSourceEqualsTarget();
     testDirectedTraversal();
     testCustomVertexLabels();
+    testGraphFileRoundTrip();
+    testInvalidGraphFileDoesNotReplaceGraph();
     testInvalidInputs();
 
     if (failures == 0) {
