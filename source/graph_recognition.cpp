@@ -5,6 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+
+#ifdef DIGR_HAS_TESSERACT
+#include <tesseract/baseapi.h>
+#endif
 
 namespace {
 bool toGrayscale(const cv::Mat& input, cv::Mat& gray) {
@@ -26,57 +31,119 @@ bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
 
 // Scores a quadratic Bezier path against the distance-to-edge image.
 // The endpoints are trimmed to avoid mistaking the vertex outlines for edges.
-bool hasArrowheadAtVertex(const std::vector<cv::Vec4i>& lines,
-                         const cv::Point2f& center,
-                         const cv::Point2f& towardOther,
-                         float radius) {
-    struct Arm {
-        cv::Point2f tip;
-        cv::Point2f base;
-        float along = 0.0f;
-        float side = 0.0f;
-        float length = 0.0f;
-    };
-    std::vector<Arm> arms;
+bool hasFilledArrowheadAtVertex(const cv::Mat& gray,
+                                  const cv::Point2f& center,
+                                  const cv::Point2f& towardOther,
+                                  float radius) {
     const cv::Point2f normal(-towardOther.y, towardOther.x);
+    const float firstDistance = radius + 3.0f;
+    const float lastDistance = radius + std::max(12.0f, radius * 0.88f);
+    int maximumWidth = 0;
+    int shaftWidth = 0;
 
-    for (const cv::Vec4i& line : lines) {
-        const cv::Point2f p(static_cast<float>(line[0]), static_cast<float>(line[1]));
-        const cv::Point2f q(static_cast<float>(line[2]), static_cast<float>(line[3]));
-        const float segmentLength = cv::norm(q - p);
-        if (segmentLength < 6.0f || segmentLength > 38.0f) continue;
-
-        for (int endpoint = 0; endpoint < 2; ++endpoint) {
-            const cv::Point2f tip = endpoint == 0 ? p : q;
-            const cv::Point2f base = endpoint == 0 ? q : p;
-            const cv::Point2f fromCenter = tip - center;
-            const float tipAlong = fromCenter.dot(towardOther);
-            const float tipSide = std::abs(fromCenter.dot(normal));
-            const float baseAlong = (base - tip).dot(towardOther);
-            const float baseSide = (base - tip).dot(normal);
-
-            // The V's point must sit close to the node boundary; both arms
-            // should extend away from the node and to opposite sides.
-            if (tipAlong < radius - 5.0f || tipAlong > radius + 15.0f ||
-                tipSide > 11.0f || baseAlong < 5.0f || baseAlong > 34.0f ||
-                std::abs(baseSide) < 3.0f || std::abs(baseSide) > 25.0f)
-                continue;
-            arms.push_back({tip, base, baseAlong, baseSide, segmentLength});
+    // A filled arrowhead widens substantially behind its tip, unlike the
+    // nearly constant-width edge shaft. Measure dark pixels perpendicular
+    // to the edge axis at several distances outside the target vertex.
+    const int halfSpan = std::max(8, cvRound(radius * 0.72f));
+    for (float distance = firstDistance; distance <= lastDistance;
+         distance += std::max(2.0f, radius / 16.0f)) {
+        const cv::Point2f sampleCenter = center + towardOther * distance;
+        int width = 0;
+        bool inDarkRun = false;
+        int currentRun = 0;
+        for (int offset = -halfSpan; offset <= halfSpan; ++offset) {
+            const cv::Point2f p = sampleCenter + normal * static_cast<float>(offset);
+            const int x = cvRound(p.x);
+            const int y = cvRound(p.y);
+            const bool dark = x >= 0 && x < gray.cols && y >= 0 && y < gray.rows &&
+                              gray.at<unsigned char>(y, x) < 125;
+            if (dark) {
+                ++currentRun;
+                inDarkRun = true;
+                width = std::max(width, currentRun);
+            } else {
+                currentRun = 0;
+                inDarkRun = false;
+            }
         }
+        (void)inDarkRun;
+        if (distance <= firstDistance + radius * 0.18f)
+            shaftWidth = std::max(shaftWidth, width);
+        maximumWidth = std::max(maximumWidth, width);
     }
 
-    for (std::size_t i = 0; i < arms.size(); ++i) {
-        for (std::size_t j = i + 1; j < arms.size(); ++j) {
-            const Arm& a = arms[i];
-            const Arm& b = arms[j];
-            if (cv::norm(a.tip - b.tip) > 9.0f) continue;
-            if (a.side * b.side >= 0.0f) continue;
-            if (std::abs(a.along - b.along) > 17.0f) continue;
-            return true;
-        }
-    }
-    return false;
+    const int minimumHeadWidth = std::max(10, cvRound(radius * 0.34f));
+    const int minimumExpansion = std::max(7, shaftWidth * 2);
+    return maximumWidth >= minimumHeadWidth &&
+           maximumWidth >= minimumExpansion;
 }
+
+#ifdef DIGR_HAS_TESSERACT
+bool readPrintedWeight(const cv::Mat& gray,
+                       const cv::Point2f& a, const cv::Point2f& b,
+                       float radiusA, float radiusB,
+                       int& weight, float& confidence) {
+    const cv::Point2f delta = b - a;
+    const float length = cv::norm(delta);
+    if (length < radiusA + radiusB + 35.0f) return false;
+    const cv::Point2f axis = delta * (1.0f / length);
+    const cv::Point2f normal(-axis.y, axis.x);
+    const float trimA = radiusA + 5.0f;
+    const float trimB = radiusB + 5.0f;
+    const int stripWidth = cvFloor(length - trimA - trimB);
+    const int stripHeight = std::max(36, cvRound(std::max(radiusA, radiusB) * 1.15f));
+    if (stripWidth < 20) return false;
+
+    cv::Mat strip(stripHeight, stripWidth, CV_8UC1, cv::Scalar(255));
+    for (int y = 0; y < stripHeight; ++y) {
+        for (int x = 0; x < stripWidth; ++x) {
+            const cv::Point2f source = a + axis * (trimA + x) +
+                normal * (static_cast<float>(y) - stripHeight * 0.5f);
+            const int sx = cvRound(source.x);
+            const int sy = cvRound(source.y);
+            if (sx >= 0 && sx < gray.cols && sy >= 0 && sy < gray.rows)
+                strip.at<unsigned char>(y, x) = gray.at<unsigned char>(sy, sx);
+        }
+    }
+
+    // Upscaling helps OCR with the small edge labels commonly used in diagrams.
+    cv::resize(strip, strip, cv::Size(), 3.0, 3.0, cv::INTER_CUBIC);
+    cv::Mat enhanced;
+    cv::GaussianBlur(strip, enhanced, cv::Size(3, 3), 0.0);
+    cv::threshold(enhanced, enhanced, 0, 255,
+                  cv::THRESH_BINARY | cv::THRESH_OTSU);
+
+    tesseract::TessBaseAPI ocr;
+    if (ocr.Init(nullptr, "eng", tesseract::OEM_LSTM_ONLY) != 0) return false;
+    ocr.SetPageSegMode(tesseract::PSM_SINGLE_LINE);
+    ocr.SetVariable("tessedit_char_whitelist", "0123456789");
+    ocr.SetImage(enhanced.data, enhanced.cols, enhanced.rows, 1,
+                 static_cast<int>(enhanced.step));
+    char* raw = ocr.GetUTF8Text();
+    if (!raw) {
+        ocr.End();
+        return false;
+    }
+
+    std::string digits;
+    for (const char* p = raw; *p; ++p)
+        if (*p >= '0' && *p <= '9') digits.push_back(*p);
+    const float certainty = ocr.MeanTextConf() / 100.0f;
+    delete[] raw;
+    ocr.End();
+
+    if (digits.empty()) return false;
+    try {
+        const long parsed = std::stol(digits);
+        if (parsed < 0 || parsed > 1000000000L) return false;
+        weight = static_cast<int>(parsed);
+        confidence = std::clamp(certainty, 0.0f, 1.0f);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+#endif
 
 float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
                  const cv::Point2f& control, const cv::Point2f& end,
@@ -183,8 +250,8 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
     cv::Canny(gray, edges, 45.0, 135.0);
 
     // Arrowhead detection uses short line segments near each endpoint.
-    std::vector<cv::Vec4i> arrowLines;
-    cv::HoughLinesP(edges, arrowLines, 1.0, CV_PI / 180.0, 7, 6.0, 5.0);
+    // Direction is detected later from the widening silhouette of a filled
+    // arrowhead, rather than relying on Hough segments of its two edges.
 
     // First pass: preserve the existing probabilistic-Hough straight detector.
     std::vector<cv::Vec4i> lines;
@@ -307,14 +374,19 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
         const float length = cv::norm(delta);
         if (length < 1.0f) continue;
         const cv::Point2f axis = delta * (1.0f / length);
-        const bool arrowAtU = hasArrowheadAtVertex(
-            arrowLines, a, axis, vertices[candidate.u].radius);
-        const bool arrowAtV = hasArrowheadAtVertex(
-            arrowLines, b, axis * -1.0f, vertices[candidate.v].radius);
+        const bool arrowAtU = hasFilledArrowheadAtVertex(
+            gray, a, axis, vertices[candidate.u].radius);
+        const bool arrowAtV = hasFilledArrowheadAtVertex(
+            gray, b, axis * -1.0f, vertices[candidate.v].radius);
         candidate.directed = arrowAtU || arrowAtV;
         candidate.reversed = arrowAtU && !arrowAtV;
         candidate.bidirectional = arrowAtU && arrowAtV;
-        candidate.directionConfidence = candidate.directed ? 0.72f : 0.0f;
+        candidate.directionConfidence = candidate.directed ? 0.82f : 0.0f;
+#ifdef DIGR_HAS_TESSERACT
+        readPrintedWeight(gray, a, b, vertices[candidate.u].radius,
+                          vertices[candidate.v].radius, candidate.weight,
+                          candidate.weightConfidence);
+#endif
     }
 
     return candidates;
