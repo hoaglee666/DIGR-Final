@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <random>
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
@@ -165,6 +166,52 @@ void GraphApp::loadWeightedDetourSample() {
     addEdge(2, 3, 2);
     startNode = 0;
     targetNode = 3;
+}
+
+bool GraphApp::loadSampleGraph(int sampleIndex) {
+    clearGraph();
+    if (sampleIndex == 0) { loadWeightedDetourSample(); return true; }
+    if (sampleIndex == 1) {
+        directedMode = false;
+        const Vector2 p[]={{150,220},{370,170},{610,210},{790,390},{560,540},{260,500}};
+        for(Vector2 v:p) addNode(v);
+        addEdge(0,1,4); addEdge(0,5,7); addEdge(1,2,3); addEdge(1,5,2);
+        addEdge(2,3,6); addEdge(2,4,5); addEdge(3,4,1); addEdge(4,5,4);
+        startNode=0; targetNode=3; return true;
+    }
+    if (sampleIndex == 2) {
+        directedMode = true;
+        const Vector2 p[]={{140,380},{330,190},{540,190},{760,380},{540,550},{330,550}};
+        for(Vector2 v:p) addNode(v);
+        addEdge(0,1,3); addEdge(0,5,8); addEdge(1,2,4); addEdge(1,5,6);
+        addEdge(2,3,2); addEdge(2,4,5); addEdge(3,4,1); addEdge(5,4,2); addEdge(4,0,9);
+        startNode=0; targetNode=4; return true;
+    }
+    clearGraph(); return false;
+}
+
+bool GraphApp::generateRandomGraph(int vertexCount, int edgeCount) {
+    if(vertexCount<2 || vertexCount>MAX_VERTICES ||
+       edgeCount<vertexCount-1 || edgeCount>MAX_EDGES) return false;
+    const bool directed=directedMode;
+    clearGraph(); directedMode=directed;
+    constexpr float cx=470,cy=390,rx=350,ry=205,kPi=3.14159265358979323846f;
+    for(int i=0;i<vertexCount;++i) {
+        const float angle=-kPi/2+2*kPi*static_cast<float>(i)/vertexCount;
+        addNode({cx+rx*std::cos(angle),cy+ry*std::sin(angle)});
+    }
+    std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> weight(1,20),vertex(0,vertexCount-1);
+    for(int i=0;i<vertexCount-1;++i) addEdge(i,i+1,weight(rng));
+    int created=vertexCount-1,attempts=0;
+    while(created<edgeCount && attempts++<edgeCount*30) {
+        int from=vertex(rng),to=vertex(rng);
+        if(from==to) continue;
+        const std::size_t before=edges.size();
+        if(addEdge(from,to,weight(rng)) && edges.size()>before) ++created;
+    }
+    if(created!=edgeCount) { clearGraph(); directedMode=directed; return false; }
+    startNode=0; targetNode=vertexCount-1; return true;
 }
 
 void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
