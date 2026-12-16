@@ -236,7 +236,7 @@ vertices also receive colors when displayed.
 
 Stage 2 begins with image preprocessing and circular vertex candidate detection.
 The recognition module reads an image with OpenCV, converts it to grayscale,
-reduces noise, improves local contrast, and detects likely circular vertices.
+reduces noise, improves local contrast, and detects likely circular vertices using a more selective accumulator threshold to reduce partial-circle false positives.
 Detected centers and radii are reported in the original image's pixel
 coordinates. At this stage they are candidates only: this module does not
 create or replace graph vertices.
