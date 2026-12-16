@@ -50,6 +50,10 @@ std::vector<VertexCandidate> detectVertexCandidates(
     const cv::Mat& grayscale,
     const VertexDetectionSettings& settings = {});
 
+// Sorts detections in stable reading order: top-to-bottom rows,
+// then left-to-right within each row. Safe to call after manual additions.
+void sortVertexCandidatesReadingOrder(std::vector<VertexCandidate>& vertices);
+
 // Detects straight and broad curved connections between pairs
 // of known vertices. u/v are indices into the supplied vertex list.
 // Results are suggestions only; the graph is never modified.
