@@ -42,7 +42,7 @@ struct GraphApp {
     void clearGraph();
     void loadWeightedDetourSample();
     bool loadSampleGraph(int sampleIndex);
-    bool generateRandomGraph();
+    bool generateRandomGraph(int requestedVertexCount = -1,\n                            int requestedEdgeCount = -1,\n                            std::string* error = nullptr);
     void drawGraph(const std::vector<Color>& edgeColors = {}) const;
 };
 
