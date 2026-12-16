@@ -354,26 +354,35 @@ void testBuiltInSamplesAndRandomGraph() {
            "sample presets: loads directed network",
            "Expected a six-vertex directed sample with nine edges.");
 
-    graph.directedMode = false;
-    const bool generated = graph.generateRandomGraph(8, 12);
-    expect(generated && graph.nodes.size() == 8 && graph.edges.size() == 12,
-           "random graph: creates requested vertex and edge counts",
-           "Expected eight vertices and twelve edges.");
-    expect(graph.startNode == 0 && graph.targetNode == 7,
-           "random graph: selects first and last vertices",
-           "Expected source 0 and target 7.");
-    bool validWeights = true;
-    for (const Edge& edge : graph.edges)
-        validWeights = validWeights && edge.weight >= 1 && edge.weight <= 20 &&
-                       edge.u >= 0 && edge.u < 8 && edge.v >= 0 && edge.v < 8 &&
-                       edge.u != edge.v;
-    expect(validWeights, "random graph: uses valid endpoints and positive weights",
-           "Found an invalid endpoint, self-loop, or weight outside 1-20.");
-    expect(!graph.generateRandomGraph(2, 0),
-           "random graph: rejects impossible edge counts",
-           "A graph with two vertices requires at least one edge.");
+    bool validCounts = true, validEndpoints = true, validWeights = true, pathExists = true;
+    for (int run = 0; run < 20; ++run) {
+        expect(graph.generateRandomGraph(),
+               "random graph: generates without fixed size parameters",
+               "Generation unexpectedly failed.");
+        const int count = static_cast<int>(graph.nodes.size());
+        validCounts = validCounts && count >= 5 && count <= MAX_VERTICES &&
+            graph.edges.size() >= static_cast<std::size_t>(count - 1) &&
+            graph.edges.size() <= MAX_EDGES;
+        validEndpoints = validEndpoints && graph.startNode >= 0 &&
+            graph.startNode < count && graph.targetNode >= 0 &&
+            graph.targetNode < count && graph.startNode != graph.targetNode;
+        for (const Edge& edge : graph.edges)
+            validWeights = validWeights && edge.weight >= 1 && edge.weight <= 20 &&
+                edge.u >= 0 && edge.u < count && edge.v >= 0 &&
+                edge.v < count && edge.u != edge.v &&
+                edge.directed == graph.directedMode;
+        const DijkstraResult result = runDijkstra(graph);
+        pathExists = pathExists && result.valid && result.pathFound;
+    }
+    expect(validCounts, "random graph: varies counts within program limits",
+           "Expected 5-50 vertices and n-1 to 150 edges.");
+    expect(validEndpoints, "random graph: chooses distinct source and target",
+           "Source and target must be valid and different.");
+    expect(validWeights, "random graph: creates valid weighted edges in either mode",
+           "Found invalid endpoints, directions, or weights.");
+    expect(pathExists, "random graph: guarantees a route from source to target",
+           "Dijkstra could not find a path in a generated graph.");
 }
-
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
