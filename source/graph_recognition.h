@@ -3,7 +3,13 @@
 
 #include "raylib.h"
 
+#if __has_include(<opencv2/core.hpp>)
 #include <opencv2/core.hpp>
+#elif __has_include(<opencv4/opencv2/core.hpp>)
+#include <opencv4/opencv2/core.hpp>
+#else
+#error "OpenCV headers not found; add the OpenCV include directory to the compiler include path."
+#endif
 
 #include <string>
 #include <vector>
