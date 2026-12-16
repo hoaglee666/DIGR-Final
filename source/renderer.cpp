@@ -80,8 +80,16 @@ std::vector<Color> edgeColorsForStep(const GraphApp &graph,
            ++pathIndex) {
         const int from = step->finalPath[pathIndex];
         const int to = step->finalPath[pathIndex + 1];
-        const bool matches = (edge.u == from && edge.v == to) ||
-                             (!edge.directed && edge.u == to && edge.v == from);
+        const bool matches =
+            (!edge.directed && !edge.bidirectional &&
+             ((edge.u == from && edge.v == to) ||
+              (edge.u == to && edge.v == from))) ||
+            (edge.directed && !edge.bidirectional &&
+             (edge.reversed ? (edge.v == from && edge.u == to)
+                            : (edge.u == from && edge.v == to))) ||
+            (edge.bidirectional &&
+             ((edge.u == from && edge.v == to) ||
+              (edge.v == from && edge.u == to)));
         if (matches) {
           colors[edgeIndex] = GREEN_ACCENT;
           break;
@@ -94,9 +102,13 @@ std::vector<Color> edgeColorsForStep(const GraphApp &graph,
          ++edgeIndex) {
       const Edge &edge = graph.edges[edgeIndex];
       const bool matches =
-          (edge.u == step->activeFrom && edge.v == step->activeTo) ||
-          (!edge.directed && edge.u == step->activeTo &&
-           edge.v == step->activeFrom);
+          (edge.directed && !edge.bidirectional &&
+           (edge.reversed
+                ? (edge.v == step->activeFrom && edge.u == step->activeTo)
+                : (edge.u == step->activeFrom && edge.v == step->activeTo))) ||
+          ((!edge.directed || edge.bidirectional) &&
+           ((edge.u == step->activeFrom && edge.v == step->activeTo) ||
+            (edge.v == step->activeFrom && edge.u == step->activeTo)));
       if (matches) {
         colors[edgeIndex] = ORANGE_ACCENT;
         break;
@@ -285,12 +297,17 @@ void drawEdgeEditor(const GraphApp &graph, const EditorState &editor) {
   DrawCircleV({869, 504}, 12.0f, BUTTON_BG);
   drawText("X", 865, 497, 14, TEXT);
 
-  const std::string endpoints =
-      graph.nodes[edge.u].label + " -> " + graph.nodes[edge.v].label;
-  drawText(endpoints.c_str(), 640, 520, 15, MUTED);
-  const char *directionLabel =
-      edge.directed ? "DIRECTION: DIRECTED" : "DIRECTION: UNDIRECTED";
-  drawButton({640, 535, 240, 34}, directionLabel, edge.directed);
+  std::string directionText;
+  if (!edge.directed) directionText = "UNDIRECTED";
+  else if (edge.bidirectional) directionText = "<->";
+  else if (edge.reversed) directionText = graph.nodes[edge.v].label + " -> " +
+                                           graph.nodes[edge.u].label;
+  else directionText = graph.nodes[edge.u].label + " -> " +
+                       graph.nodes[edge.v].label;
+  drawText(("EDGE: " + graph.nodes[edge.u].label + " / " +
+            graph.nodes[edge.v].label).c_str(), 640, 520, 15, MUTED);
+  drawButton({640, 535, 240, 34},
+             ("DIRECTION: " + directionText).c_str(), edge.directed);
   drawButton({640, 580, 112, 34}, "EDIT WEIGHT", false, true);
   drawText(TextFormat("WEIGHT: %d", edge.weight), 765, 588, 15, TEXT);
 }
@@ -305,7 +322,9 @@ void drawEdgeWeightDialog(const EditorState &editor) {
   const std::string shown =
       editor.edgeWeightInput.empty() ? "_" : editor.edgeWeightInput;
   drawText(shown.c_str(), 485, 344, 23, TEXT);
-  drawText("Enter = save     Esc = cancel", 470, 395, 16, MUTED);
+  drawButton({650, 405, 90, 30}, "SAVE", false, true);
+  drawButton({755, 405, 90, 30}, "CANCEL");
+  drawText("Or press Enter / Esc", 470, 385, 14, MUTED);
 }
 
 void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
