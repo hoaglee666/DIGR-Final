@@ -279,7 +279,10 @@ void drawHelpPopup() {
       "SPACE                     - Play / pause steps",
       "LEFT / RIGHT ARROW        - Previous / next step",
       "RUN / PLAY / PREV / NEXT / RESET - Playback",
-      "SPEED                     - Change playback speed"};
+      "SPEED                     - Change playback speed",
+      "V                         - Detect vertices from reference image",
+      "Vertex review: click circles to remove, image to add",
+      "ENTER confirms vertex import; ESC cancels"};
   int y = 198;
   for (const char *line : controls) {
     drawText(line, 365, y, 16, TEXT);
@@ -420,6 +423,28 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
   drawToolbar(graph, editor, playback);
   DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
   drawImageReference(editor.imageReference, CANVAS);
+  if (editor.reviewingVertexCandidates) {
+    for (std::size_t i = 0; i < editor.vertexCandidates.size(); ++i) {
+      const Vector2 p = imagePixelToCanvasPosition(
+          editor.imageReference, CANVAS, editor.vertexCandidates[i].center);
+      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y), 19.0f,
+                      Color{255, 190, 64, 255});
+      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y), 23.0f,
+                      Color{255, 190, 64, 180});
+      DrawText(TextFormat("%d", static_cast<int>(i + 1)),
+               static_cast<int>(p.x + 22), static_cast<int>(p.y - 22),
+               15, Color{255, 220, 150, 255});
+    }
+    DrawRectangleRounded({250, 570, 440, 76}, 0.04f, 8,
+                         Color{27, 39, 56, 235});
+    DrawText(TextFormat("VERTEX REVIEW: %d / %d candidates",
+             static_cast<int>(editor.vertexCandidates.size()), MAX_VERTICES),
+             270, 582, 17, RAYWHITE);
+    DrawText("Click circle: remove   |   Click image: add", 270, 605, 14,
+             Color{190, 205, 225, 255});
+    DrawText("ENTER: replace graph with candidates   ESC: cancel",
+             270, 625, 13, Color{190, 205, 225, 255});
+  }
   DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
   const AlgorithmStep *step = currentStep(playback);
   std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
