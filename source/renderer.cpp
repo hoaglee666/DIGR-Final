@@ -27,7 +27,8 @@ constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
 constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
 constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
 constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
-constexpr Rectangle HELP_PANEL = {420.0f, 145.0f, 440.0f, 430.0f};
+constexpr Rectangle HELP_PANEL = {330.0f, 110.0f, 620.0f, 510.0f};
+constexpr Rectangle EDGE_EDITOR_PANEL = {620.0f, 480.0f, 280.0f, 170.0f};
 constexpr float NODE_RADIUS = 24.0f;
 constexpr long long INF = std::numeric_limits<long long>::max() / 4;
 
@@ -137,11 +138,6 @@ void drawSelection(const GraphApp &graph, const EditorState &editor) {
     const Vector2 p = graph.nodes[editor.selectedNode].pos;
     DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
                     NODE_RADIUS + 5.0f, ACCENT);
-  }
-  if (editor.selectedEdge >= 0 &&
-      editor.selectedEdge < static_cast<int>(graph.edges.size())) {
-    const Edge &edge = graph.edges[editor.selectedEdge];
-    DrawLineEx(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos, 6.0f, ACCENT);
   }
   if (editor.edgeStartNode >= 0 &&
       editor.edgeStartNode < static_cast<int>(graph.nodes.size())) {
@@ -269,13 +265,47 @@ void drawHelpPopup() {
       "LEFT / RIGHT ARROW        - Previous / next step",
       "RUN / PLAY / PREV / NEXT / RESET - Playback",
       "SPEED                     - Change playback speed"};
-  int y = 218;
+  int y = 198;
   for (const char *line : controls) {
-    drawText(line, 450, y, 15, TEXT);
-    y += 27;
+    drawText(line, 365, y, 16, TEXT);
+    y += 30;
   }
-  drawText("Click the ? button or X to close this window.", 450, 535, 15,
+  drawText("Click the ? button or X to close this window.", 365, 578, 16,
            MUTED);
+}
+
+void drawEdgeEditor(const GraphApp &graph, const EditorState &editor) {
+  if (!editor.showEdgeEditor || editor.selectedEdge < 0 ||
+      editor.selectedEdge >= static_cast<int>(graph.edges.size()))
+    return;
+
+  const Edge &edge = graph.edges[editor.selectedEdge];
+  DrawRectangleRounded(EDGE_EDITOR_PANEL, 0.035f, 10, PANEL_BG);
+  drawText("EDGE PROPERTIES", 640, 495, 19, TEXT);
+  DrawCircleV({869, 504}, 12.0f, BUTTON_BG);
+  drawText("X", 865, 497, 14, TEXT);
+
+  const std::string endpoints =
+      graph.nodes[edge.u].label + " -> " + graph.nodes[edge.v].label;
+  drawText(endpoints.c_str(), 640, 520, 15, MUTED);
+  const char *directionLabel =
+      edge.directed ? "DIRECTION: DIRECTED" : "DIRECTION: UNDIRECTED";
+  drawButton({640, 535, 240, 34}, directionLabel, edge.directed);
+  drawButton({640, 580, 112, 34}, "EDIT WEIGHT", false, true);
+  drawText(TextFormat("WEIGHT: %d", edge.weight), 765, 588, 15, TEXT);
+}
+
+void drawEdgeWeightDialog(const EditorState &editor) {
+  if (!editor.editingEdgeWeight)
+    return;
+  DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
+  DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
+  drawText("EDIT EDGE WEIGHT", 470, 295, 23, TEXT);
+  DrawRectangleRounded({470, 335, 340, 42}, 0.08f, 8, PANEL_ALT);
+  const std::string shown =
+      editor.edgeWeightInput.empty() ? "_" : editor.edgeWeightInput;
+  drawText(shown.c_str(), 485, 344, 23, TEXT);
+  drawText("Enter = save     Esc = cancel", 470, 395, 16, MUTED);
 }
 
 void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
@@ -331,7 +361,18 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
   DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
   DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
   const AlgorithmStep *step = currentStep(playback);
-  const std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
+  std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
+  if (editor.selectedEdge >= 0 &&
+      editor.selectedEdge < static_cast<int>(edgeColors.size())) {
+    const Edge &selected = graph.edges[editor.selectedEdge];
+    const bool activeAlgorithmEdge =
+        step && step->activeFrom >= 0 && step->activeTo >= 0 &&
+        ((selected.u == step->activeFrom && selected.v == step->activeTo) ||
+         (!selected.directed && selected.u == step->activeTo &&
+          selected.v == step->activeFrom));
+    if (!activeAlgorithmEdge)
+      edgeColors[editor.selectedEdge] = ACCENT;
+  }
   graph.drawGraph(edgeColors);
   drawAlgorithmOverlay(graph, step);
   drawSelection(graph, editor);
@@ -347,6 +388,10 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
 
   if (editor.showHelp)
     drawHelpPopup();
+  else
+    drawEdgeEditor(graph, editor);
+  if (editor.editingEdgeWeight)
+    drawEdgeWeightDialog(editor);
   if (editor.enteringWeight) {
     DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
     DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
