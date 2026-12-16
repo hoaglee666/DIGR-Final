@@ -276,18 +276,20 @@ detection, click elsewhere on the image to add a missing vertex, then press
 **Esc** to cancel without changing the graph.
 
 Once vertices have been imported, press **E** to detect possible straight or
-curved connections between them. Orange lines are proposed edges; click a proposed
-line to remove a false detection. Press **Enter** to import the remaining
-connections with a default weight of 1, or **Esc** to cancel. Imported edges
-follow the graph's current directed/undirected mode. Review edge direction and
-weights with the existing edge editor after importing.
+curved connections between them. Orange lines are proposed edges; each label
+shows the suggested direction and weight. A question mark means the weight
+could not be read confidently. Click a proposed line to remove a false
+detection. Press **Enter** to import the remaining suggestions, or **Esc** to
+cancel. Detected directions and readable weights are applied to imported edges.
 
 Edge recognition first uses Canny edge detection and the probabilistic Hough
 line transform for straight segments. A second pass uses a distance transform
 to compare quadratic Bezier paths against the detected edge pixels. This
 supports common arch-like curves in either direction while rejecting curves
-that do not provide enough continuous coverage between a vertex pair. Straight
-and curved detections share the same candidate format, so imported graph edges
-retain the application's normal graph representation. Recognition still does
-not read weight labels or infer direction from image arrowheads.
+that do not provide enough continuous coverage between a vertex pair. Straight and curved detections share the same candidate format, so imported
+graph edges retain the application's normal graph representation. Filled
+arrowheads are detected by checking for a widening triangular shape near each
+vertex. If Tesseract is available, the importer also attempts to read printed
+numeric weight labels along each edge. Uncertain or unavailable OCR results
+keep the safe default weight of 1.
 
