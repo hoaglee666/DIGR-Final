@@ -178,12 +178,12 @@ bool readPrintedWeight(const cv::Mat& gray,
     delete[] raw;
     ocr.End();
 
-    if (digits.empty() || certainty < 55.0f) return false;
+    if (digits.empty() || certainty < 0.55f) return false;
     try {
         const long parsed = std::stol(digits);
         if (parsed < 0 || parsed > 1000000000L) return false;
         weight = static_cast<int>(parsed);
-        confidence = std::clamp(certainty / 100.0f, 0.0f, 1.0f);
+        confidence = std::clamp(certainty, 0.0f, 1.0f);
         return true;
     } catch (...) {
         return false;
