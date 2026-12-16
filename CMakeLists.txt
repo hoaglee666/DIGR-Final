@@ -30,6 +30,7 @@ add_executable(dijkstra
     source/editor.cpp
     source/renderer.cpp
     source/image_reference.cpp
+    source/graph_recognition.cpp
     source/dijkstra.cpp
     source/playback.cpp
 )
@@ -37,8 +38,12 @@ add_executable(dijkstra
 # Include our own header files
 target_include_directories(dijkstra PRIVATE source)
 
-# Link raylib
-target_link_libraries(dijkstra PRIVATE raylib)
+# OpenCV is used for image preprocessing and automatic vertex candidate detection.
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
+
+# Link raylib and OpenCV.
+target_include_directories(dijkstra PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(dijkstra PRIVATE raylib ${OpenCV_LIBS})
 
 if(WIN32)
     target_link_libraries(dijkstra PRIVATE comdlg32)
@@ -69,4 +74,12 @@ if(BUILD_TESTING)
     target_link_libraries(image_reference_tests PRIVATE raylib)
 
     add_test(NAME image_reference_tests COMMAND image_reference_tests)
+
+    add_executable(graph_recognition_tests
+        tests/graph_recognition_tests.cpp
+        source/graph_recognition.cpp
+    )
+    target_include_directories(graph_recognition_tests PRIVATE source ${OpenCV_INCLUDE_DIRS})
+    target_link_libraries(graph_recognition_tests PRIVATE raylib ${OpenCV_LIBS})
+    add_test(NAME graph_recognition_tests COMMAND graph_recognition_tests)
 endif()
