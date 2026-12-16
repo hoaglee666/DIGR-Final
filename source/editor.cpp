@@ -59,6 +59,8 @@ void toggleGraphMode(GraphApp& graph) {
 
     for (Edge edge : graph.edges) {
         edge.directed = graph.directedMode;
+        edge.bidirectional = false;
+        edge.reversed = false;
         bool duplicate = false;
 
         for (Edge& existing : normalized) {
