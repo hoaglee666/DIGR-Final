@@ -130,6 +130,41 @@ void testDirectedTraversal() {
            "Expected no path from vertex 1 to vertex 0.");
 }
 
+void testCustomVertexLabels() {
+    GraphApp graph;
+    addVertices(graph, 3);
+
+    expect(graph.renameNode(0, " Start "),
+           "custom labels: trims surrounding whitespace",
+           "Expected the label to be trimmed and accepted.");
+    expect(graph.nodes[0].label == "Start",
+           "custom labels: stores the trimmed label",
+           "Expected label 'Start'.");
+
+    expect(!graph.renameNode(1, "start"),
+           "custom labels: rejects duplicate labels regardless of case",
+           "Expected duplicate 'start' to be rejected.");
+    expect(!graph.renameNode(1, "   "),
+           "custom labels: rejects empty labels",
+           "Expected whitespace-only label to be rejected.");
+    expect(!graph.renameNode(1, "This label is too long"),
+           "custom labels: enforces the 12-character limit",
+           "Expected an overlong label to be rejected.");
+
+    expect(graph.renameNode(1, "Finish"),
+           "custom labels: accepts a distinct label",
+           "Expected label 'Finish' to be accepted.");
+    graph.deleteNode(0);
+    expect(graph.nodes.size() == 2 && graph.nodes[0].label == "Finish",
+           "custom labels: preserves labels when another vertex is deleted",
+           "Deleting a different vertex must not reset custom labels.");
+
+    graph.addNode({200.0f, 100.0f});
+    expect(graph.nodes.back().label != "Finish",
+           "custom labels: new vertices receive an unused default label",
+           "A newly created vertex must not duplicate an existing label.");
+}
+
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
@@ -173,6 +208,7 @@ int main() {
     testZeroWeightEdge();
     testSourceEqualsTarget();
     testDirectedTraversal();
+    testCustomVertexLabels();
     testInvalidInputs();
 
     if (failures == 0) {
