@@ -292,10 +292,12 @@ direction while requiring stronger coverage to reduce accidental connections.
 Straight and curved detections share the same candidate format, so imported
 graph edges retain the application's normal graph representation. Filled
 arrowheads are detected by checking for a widening triangular shape along the
-visible edge while ignoring marks too close to vertex outlines. If Tesseract is
-available, the importer reads a small image patch around the middle of each
-edge rather than OCRing the entire edge corridor. This reduces confusion with
-vertex labels and arrowheads. Only numeric results with adequate OCR confidence
-are accepted; uncertain or unavailable readings keep the safe default weight
-of 1.
+visible edge while ignoring marks too close to vertex outlines. If Tesseract is available, the importer OCRs sparse numeric text across the
+image instead of assuming that a weight is placed at the midpoint of an edge.
+Detected circular regions are masked before OCR, so numbers inside outlined or
+filled circles are treated as vertex labels rather than edge weights. Each
+remaining numeric label is assigned to the closest plausible edge corridor,
+which supports weights placed above, below, or beside an edge. Only numeric
+results with adequate OCR confidence are accepted; uncertain or unavailable
+readings keep the safe default weight of 1.
 
