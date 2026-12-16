@@ -2,6 +2,7 @@
 #define EDITOR_H
 
 #include "graph.h"
+#include "image_reference.h"
 
 #include <string>
 
@@ -18,9 +19,12 @@ struct EditorState {
     bool editingEdgeWeight = false;
     bool editingNodeLabel = false;
     bool editingGraphFilePath = false;
+    bool editingImagePath = false;
     bool graphFileSaveMode = false;
     std::string nodeLabelInput;
     std::string graphFilePath = "output/my_graph.txt";
+    std::string imagePath;
+    ImageReference imageReference;
     std::string edgeWeightInput;
     std::string weightInput;
     std::string randomVertexCountInput;

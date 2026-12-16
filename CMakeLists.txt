@@ -25,6 +25,7 @@ add_executable(dijkstra
     source/graph_io.cpp
     source/editor.cpp
     source/renderer.cpp
+    source/image_reference.cpp
     source/dijkstra.cpp
     source/playback.cpp
 )
@@ -34,6 +35,10 @@ target_include_directories(dijkstra PRIVATE source)
 
 # Link raylib
 target_link_libraries(dijkstra PRIVATE raylib)
+
+if(WIN32)
+    target_link_libraries(dijkstra PRIVATE comdlg32)
+endif()
 
 # Automated tests for the Dijkstra engine (no window is opened).
 include(CTest)
@@ -50,4 +55,14 @@ if(BUILD_TESTING)
     target_link_libraries(dijkstra_tests PRIVATE raylib)
 
     add_test(NAME dijkstra_engine_tests COMMAND dijkstra_tests)
+
+    add_executable(image_reference_tests
+        tests/image_reference_tests.cpp
+        source/image_reference.cpp
+    )
+
+    target_include_directories(image_reference_tests PRIVATE source)
+    target_link_libraries(image_reference_tests PRIVATE raylib)
+
+    add_test(NAME image_reference_tests COMMAND image_reference_tests)
 endif()

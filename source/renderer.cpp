@@ -26,6 +26,8 @@ constexpr Rectangle PANEL = {940.0f, 120.0f, 320.0f, 542.0f};
 constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
 constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
 constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
+constexpr Rectangle IMAGE_BUTTON = {625.0f, 58.0f, 85.0f, 42.0f};
+constexpr Rectangle IMAGE_VISIBILITY_BUTTON = {715.0f, 58.0f, 85.0f, 42.0f};
 constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_PANEL = {330.0f, 110.0f, 620.0f, 510.0f};
 constexpr Rectangle EDGE_EDITOR_PANEL = {620.0f, 480.0f, 280.0f, 170.0f};
@@ -361,7 +363,8 @@ void drawEdgeWeightDialog(const EditorState &editor) {
   drawText("Or press Enter / Esc", 470, 385, 14, MUTED);
 }
 
-void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
+void drawToolbar(const GraphApp &graph, const EditorState &editor,
+                 const PlaybackState &playback) {
   DrawRectangle(0, 0, 1280, 108, TOOLBAR);
   drawText("DIJKSTRA VISUALIZER", 22, 17, 23, TEXT);
   drawText("SHORTEST PATH LAB", 24, 39, 11, MUTED);
@@ -379,16 +382,20 @@ void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
 
   drawButton({455, 58, 80, 42}, "SAVE");
   drawButton({540, 58, 80, 42}, "LOAD");
+  drawButton(IMAGE_BUTTON, "IMAGE", false, true);
+  drawButton(IMAGE_VISIBILITY_BUTTON,
+             editor.imageReference.visible ? "HIDE BG" : "SHOW BG",
+             editor.imageReference.loaded && editor.imageReference.visible);
   const std::string speed = playback.speedLevel == 0   ? "SPEED 0.5x"
                             : playback.speedLevel == 1 ? "SPEED 1x"
                                                        : "SPEED 2x";
-  drawButton({650, 58, 85, 42}, speed.c_str());
-  drawButton({745, 58, 70, 42}, "RUN", false, true);
-  drawButton({825, 58, 70, 42}, playback.isPlaying ? "PAUSE" : "PLAY",
+  drawButton({810, 58, 85, 42}, speed.c_str());
+  drawButton({900, 58, 70, 42}, "RUN", false, true);
+  drawButton({975, 58, 75, 42}, playback.isPlaying ? "PAUSE" : "PLAY",
              playback.isPlaying);
-  drawButton({905, 58, 65, 42}, "PREV");
-  drawButton({980, 58, 65, 42}, "NEXT");
-  drawButton({1055, 58, 70, 42}, "RESET");
+  drawButton({1055, 58, 65, 42}, "PREV");
+  drawButton({1125, 58, 65, 42}, "NEXT");
+  drawButton({1195, 58, 70, 42}, "RESET");
 }
 } // namespace
 
@@ -410,8 +417,9 @@ void shutdownRenderer() {
 void drawInterface(const GraphApp &graph, const EditorState &editor,
                    const PlaybackState &playback) {
   ClearBackground(BG);
-  drawToolbar(graph, playback);
+  drawToolbar(graph, editor, playback);
   DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
+  drawImageReference(editor.imageReference, CANVAS);
   DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
   const AlgorithmStep *step = currentStep(playback);
   std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
@@ -458,6 +466,19 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
       drawButton({790, 325, 100, 44}, "BROWSE", false, true);
     drawText("Enter = confirm     Esc = cancel", 390, 390, 16, MUTED);
     drawText(editor.graphFileSaveMode ? "Default: output/my_graph.txt" : "Choose a .txt file or type its path.", 390, 420, 14, MUTED);
+    if (editor.statusTime > 0.0f)
+      drawText(editor.statusMessage.c_str(), 390, 445, 13, MUTED);
+  }
+  if (editor.editingImagePath) {
+    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
+    DrawRectangleRounded({350, 255, 580, 210}, 0.04f, 8, PANEL_BG);
+    drawText("IMPORT REFERENCE IMAGE", 390, 280, 23, TEXT);
+    DrawRectangleRounded({390, 325, 390, 44}, 0.08f, 8, PANEL_ALT);
+    const std::string shown = editor.imagePath.empty() ? "_" : editor.imagePath;
+    drawText(shown.c_str(), 405, 335, 17, TEXT);
+    drawButton({790, 325, 100, 44}, "BROWSE", false, true);
+    drawText("PNG / JPG   |   Enter = load     Esc = cancel", 390, 390, 16, MUTED);
+    drawText("The image stays behind the graph and is not part of graph data.", 390, 420, 14, MUTED);
     if (editor.statusTime > 0.0f)
       drawText(editor.statusMessage.c_str(), 390, 445, 13, MUTED);
   }

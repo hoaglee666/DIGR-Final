@@ -82,9 +82,9 @@ run
 .\build\Debug\dijkstra.exe
 ```
 
-## Run the Dijkstra engine tests
+## Run the automated tests
 
-The tests check the algorithm without opening the graphical application.
+The automated tests check the Dijkstra engine and image-reference coordinate mapping without opening the graphical application.
 
 ### Using CMake
 
@@ -146,6 +146,25 @@ graph's directed-mode setting, and the selected source and target. Loading is
 validated before replacing the current graph, so an invalid file does not
 erase the graph currently on the canvas. Generated files inside `output/` and
 local build artifacts are excluded by `.gitignore`.
+
+## Importing a graph reference image
+
+Use **IMAGE** in the top toolbar to load a PNG or JPG file. You can choose a
+file with **BROWSE**, or type/paste its path into the field and press **Enter**.
+The image is fitted inside the graph canvas without being stretched. It appears
+behind the graph at reduced opacity, so you can trace it by adding vertices,
+moving them, and connecting them with weighted edges using the normal editor
+controls.
+
+Use **HIDE BG / SHOW BG** to temporarily hide or show the reference image
+without deleting the graph. Importing another image replaces the current
+reference. The reference image is kept for the current application session;
+it is not written into graph files and is not part of the graph data.
+
+The image-reference module also provides conversions between original image
+pixel coordinates and canvas coordinates. These shared conversions are the
+foundation for the later automatic-recognition stage, where detected vertex
+positions can be placed accurately over the displayed image.
 
 ## Dijkstra visualization controls
 
