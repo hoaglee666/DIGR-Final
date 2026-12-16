@@ -328,12 +328,14 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
       }
       if (nearest >= 0) {
         editor.vertexCandidates.erase(editor.vertexCandidates.begin() + nearest);
+        sortVertexCandidatesReadingOrder(editor.vertexCandidates);
         setEditorStatus(editor, "False detection removed.");
       } else {
         Vector2 pixel{};
         if (editor.vertexCandidates.size() < MAX_VERTICES &&
             canvasToImagePixelPosition(editor.imageReference, CANVAS, mouse, pixel)) {
           editor.vertexCandidates.push_back({pixel, 24.0f});
+          sortVertexCandidatesReadingOrder(editor.vertexCandidates);
           setEditorStatus(editor, "Manual vertex candidate added.");
         }
       }
