@@ -398,10 +398,6 @@ std::vector<VertexCandidate> detectVertexCandidates(
     candidates.reserve(circles.size());
     for (const cv::Vec3f& circle : circles)
         candidates.push_back({{circle[0], circle[1]}, circle[2]});
-#ifdef DIGR_HAS_TESSERACT
-    assignPrintedWeights(gray, vertices, candidates);
-#endif
-
     return candidates;
 }
 
@@ -555,6 +551,10 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
         candidate.bidirectional = arrowAtU && arrowAtV;
         candidate.directionConfidence = candidate.directed ? 0.82f : 0.0f;
     }
+
+#ifdef DIGR_HAS_TESSERACT
+    assignPrintedWeights(gray, vertices, candidates);
+#endif
 
     return candidates;
 }
