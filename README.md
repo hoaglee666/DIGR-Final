@@ -108,8 +108,7 @@ The test script requires the same raylib and Linux development libraries as the 
 
 Use **SAVE** or **LOAD** in the top toolbar. Enter a file path and press
 **Enter** to confirm, or **Esc** to cancel. Relative paths are resolved from
-the directory where the application was launched. For example, entering
-`output/my_graph.txt` is the default. The application creates the `output/` directory automatically when saving if it does not already exist. You can still enter another relative or absolute path.
+the directory where the application was launched. The default path is `output/my_graph.txt`. The application creates the `output/` directory automatically when saving if it does not already exist. You can still enter another relative or absolute path.
 
 
 The **LOAD** action detects the file format from its first header line. It accepts the native format, an adjacency matrix, or an edge list. Imported vertices receive numeric labels (1, 2, 3, ...) and are arranged in a circle on the canvas; select the source and target again after importing.
@@ -142,7 +141,8 @@ The native `.txt` format is versioned and preserves vertex labels and
 positions, edge endpoints and weights, each edge's direction settings, the
 graph's directed-mode setting, and the selected source and target. Loading is
 validated before replacing the current graph, so an invalid file does not
-erase the graph currently on the canvas.
+erase the graph currently on the canvas. Generated files inside `output/` and
+local build artifacts are excluded by `.gitignore`.
 
 ## Dijkstra visualization controls
 
