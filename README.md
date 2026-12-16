@@ -167,3 +167,14 @@ final shortest-path edges are highlighted in green.
 
 Editing the graph or changing its source/target selection invalidates the
 previous run. Press **RUN** again to calculate a fresh sequence of steps.
+
+
+## Built-in sample graphs and random generation
+
+Select **LOAD SAMPLE** to open the graph chooser. It includes:
+- **Weighted detour**: the original four-vertex directed example.
+- **Undirected network**: a six-vertex weighted undirected graph.
+- **Directed network**: a six-vertex weighted directed graph.
+- **Random graph**: generates eight vertices and twelve edges, using the current directed/undirected mode. Edge weights are random integers from 1 to 20. The generator starts with a chain, so an undirected generated graph is connected. The first and last vertices are selected as source and target.
+
+The application explicitly enables the normal system mouse cursor at startup.
