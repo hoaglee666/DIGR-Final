@@ -133,6 +133,28 @@ void testDirectedTraversal() {
            "Expected no path from vertex 1 to vertex 0.");
 }
 
+void testVertexColors() {
+    GraphApp graph;
+    addVertices(graph, 8);
+    bool assigned = true;
+    bool distinct = true;
+    for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
+        const Color c = graph.nodes[i].color;
+        assigned = assigned && c.a == 255;
+        for (std::size_t j = 0; j < i; ++j) {
+            const Color other = graph.nodes[j].color;
+            const int dr = static_cast<int>(c.r) - other.r;
+            const int dg = static_cast<int>(c.g) - other.g;
+            const int db = static_cast<int>(c.b) - other.b;
+            distinct = distinct && dr*dr + dg*dg + db*db > 2500;
+        }
+    }
+    expect(assigned, "vertex colors: normal creation assigns a color",
+           "Every newly created vertex should have an opaque color.");
+    expect(distinct, "vertex colors: nearby vertices have distinct colors",
+           "The first eight vertices should have clearly different colors.");
+}
+
 void testCustomVertexLabels() {
     GraphApp graph;
     addVertices(graph, 3);
@@ -426,6 +448,7 @@ int main() {
     testZeroWeightEdge();
     testSourceEqualsTarget();
     testDirectedTraversal();
+    testVertexColors();
     testCustomVertexLabels();
     testGraphFileRoundTrip();
     testInvalidGraphFileDoesNotReplaceGraph();
