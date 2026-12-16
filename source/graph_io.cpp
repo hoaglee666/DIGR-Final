@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cctype>
 #include <fstream>
+#include <filesystem>
 #include <iomanip>
 #include <limits>
 #include <string>
@@ -314,7 +315,18 @@ bool saveGraphToFile(const GraphApp& graph, const std::string& path,
     }
     if (!validateGraph(graph, error)) return false;
 
-    std::ofstream output(path);
+    const std::filesystem::path outputPath(path);
+    const std::filesystem::path parent = outputPath.parent_path();
+    if (!parent.empty()) {
+        std::error_code directoryError;
+        std::filesystem::create_directories(parent, directoryError);
+        if (directoryError) {
+            error = "Could not create output directory: " + directoryError.message();
+            return false;
+        }
+    }
+
+    std::ofstream output(outputPath);
     if (!output) {
         error = "Could not open the file for writing. Check that the folder exists.";
         return false;
