@@ -257,10 +257,11 @@ void testAdjacencyMatrixImport() {
     const std::string path = "dijkstra_matrix_import_test.txt";
     {
         std::ofstream output(path);
-        output << "MATRIX 3 UNDIRECTED\n"
+        output << "mAtRiX 3 uNdIrEcTeD\n"
                << "0 4 0\n"
                << "4 0 2\n"
-               << "0 2 0\n";
+               << "0 2 0\n"
+               << "sElEcTiOn 1 3\n";
     }
     GraphApp graph;
     std::string error;
@@ -274,6 +275,9 @@ void testAdjacencyMatrixImport() {
         expect(graph.edges[0].weight == 4 && graph.edges[1].weight == 2,
                "matrix import: preserves edge weights",
                "Imported edge weights did not match the matrix.");
+        expect(graph.startNode == 0 && graph.targetNode == 2,
+               "matrix import: restores optional source and target",
+               "Expected source vertex 1 and target vertex 3.");
         expect(graph.nodes[0].label == "1" && graph.nodes[2].label == "3",
                "matrix import: assigns numeric vertex labels",
                "Expected labels 1 through 3.");
@@ -285,10 +289,11 @@ void testEdgeListImport() {
     const std::string path = "dijkstra_edge_list_import_test.txt";
     {
         std::ofstream output(path);
-        output << "EDGE_LIST 4 3 DIRECTED\n"
+        output << "edge_list 4 3 directed\n"
                << "1 2 0\n"
                << "2 3 5\n"
-               << "3 4 7\n";
+               << "3 4 7\n"
+               << "selection 2 4\n";
     }
     GraphApp graph;
     std::string error;
@@ -302,6 +307,9 @@ void testEdgeListImport() {
         expect(graph.edges[0].weight == 0 && graph.edges[1].weight == 5,
                "edge list import: supports zero and positive weights",
                "Expected edge weights 0 and 5.");
+        expect(graph.startNode == 1 && graph.targetNode == 3,
+               "edge list import: restores optional source and target",
+               "Expected source vertex 2 and target vertex 4.");
         expect(graph.edges[0].u == 0 && graph.edges[0].v == 1,
                "edge list import: converts 1-based endpoints",
                "Expected input edge 1 2 to become indices 0 and 1.");
