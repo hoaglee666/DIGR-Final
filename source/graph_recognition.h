@@ -20,7 +20,7 @@ struct VertexDetectionSettings {
     int minimumRadius = 10;
     int maximumRadius = 60;
     double houghHighThreshold = 120.0;
-    double houghAccumulatorThreshold = 28.0;
+    double houghAccumulatorThreshold = 32.0;
 };
 
 // Loads an image, converts it to grayscale, reduces noise, and improves
