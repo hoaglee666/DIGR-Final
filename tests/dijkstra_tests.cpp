@@ -228,13 +228,13 @@ void testInvalidGraphFileDoesNotReplaceGraph() {
     const std::string path = "dijkstra_graph_io_invalid_test.txt";
     {
         std::ofstream output(path);
-        output << "DIGRAPH 1\\n"
-               << "MODE 0\\n"
-               << "NODES 2\\n"
-               << "NODE \\"A\\" 100 100\\n"
-               << "NODE \\"a\\" 200 100\\n"
-               << "EDGES 0\\n"
-               << "SELECTION -1 -1\\n";
+        output << "DIGRAPH 1\n"
+               << "MODE 0\n"
+               << "NODES 2\n"
+               << "NODE \"A\" 100 100\n"
+               << "NODE \"a\" 200 100\n"
+               << "EDGES 0\n"
+               << "SELECTION -1 -1\n";
     }
 
     GraphApp existing;
@@ -257,10 +257,10 @@ void testAdjacencyMatrixImport() {
     const std::string path = "dijkstra_matrix_import_test.txt";
     {
         std::ofstream output(path);
-        output << "MATRIX 3 UNDIRECTED\\n"
-               << "0 4 0\\n"
-               << "4 0 2\\n"
-               << "0 2 0\\n";
+        output << "MATRIX 3 UNDIRECTED\n"
+               << "0 4 0\n"
+               << "4 0 2\n"
+               << "0 2 0\n";
     }
     GraphApp graph;
     std::string error;
@@ -285,10 +285,10 @@ void testEdgeListImport() {
     const std::string path = "dijkstra_edge_list_import_test.txt";
     {
         std::ofstream output(path);
-        output << "EDGE_LIST 4 3 DIRECTED\\n"
-               << "1 2 0\\n"
-               << "2 3 5\\n"
-               << "3 4 7\\n";
+        output << "EDGE_LIST 4 3 DIRECTED\n"
+               << "1 2 0\n"
+               << "2 3 5\n"
+               << "3 4 7\n";
     }
     GraphApp graph;
     std::string error;
@@ -313,9 +313,9 @@ void testInvalidMatrixImportDoesNotReplaceGraph() {
     const std::string path = "dijkstra_invalid_matrix_test.txt";
     {
         std::ofstream output(path);
-        output << "MATRIX 2 UNDIRECTED\\n"
-               << "0 4\\n"
-               << "2 0\\n";
+        output << "MATRIX 2 UNDIRECTED\n"
+               << "0 4\n"
+               << "2 0\n";
     }
     GraphApp graph;
     graph.addNode({40.0f, 50.0f});
