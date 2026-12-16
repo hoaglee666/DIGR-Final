@@ -263,8 +263,9 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-The CMake build now includes `graph_recognition_tests`, which checks detection
-of synthetic circular vertices and invalid input handling.
+The CMake build now includes `graph_recognition_tests`, which checks circular
+vertex detection, straight and curved edge detection, disconnected marks, and
+invalid input handling.
 
 ### Vertex and edge review workflow
 
@@ -274,15 +275,19 @@ detection, click elsewhere on the image to add a missing vertex, then press
 **Enter** to replace the current graph with the reviewed vertices. Press
 **Esc** to cancel without changing the graph.
 
-Once vertices have been imported, press **E** to detect possible straight
-connections between them. Orange lines are proposed edges; click a proposed
+Once vertices have been imported, press **E** to detect possible straight or
+curved connections between them. Orange lines are proposed edges; click a proposed
 line to remove a false detection. Press **Enter** to import the remaining
 connections with a default weight of 1, or **Esc** to cancel. Imported edges
 follow the graph's current directed/undirected mode. Review edge direction and
 weights with the existing edge editor after importing.
 
-Edge recognition currently uses Canny edge detection and the probabilistic
-Hough line transform, then matches line segments to pairs of known vertices.
-It is an initial straight-edge detector: it does not yet read weight labels,
-infer arrow direction from image arrowheads, or reliably detect curved edges.
+Edge recognition first uses Canny edge detection and the probabilistic Hough
+line transform for straight segments. A second pass uses a distance transform
+to compare quadratic Bezier paths against the detected edge pixels. This
+supports common arch-like curves in either direction while rejecting curves
+that do not provide enough continuous coverage between a vertex pair. Straight
+and curved detections share the same candidate format, so imported graph edges
+retain the application's normal graph representation. Recognition still does
+not read weight labels or infer direction from image arrowheads.
 
