@@ -59,7 +59,7 @@ target_include_directories(dijkstra PRIVATE source)
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
 # Link raylib and OpenCV.
-target_include_directories(dijkstra PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_include_directories(dijkstra PUBLIC ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(dijkstra PRIVATE raylib ${OpenCV_LIBS})
 
 if(TESSERACT_FOUND)
