@@ -40,6 +40,8 @@ struct GraphApp {
     bool deleteEdge(int edgeIndex);
     void clearGraph();
     void loadWeightedDetourSample();
+    bool loadSampleGraph(int sampleIndex);
+    bool generateRandomGraph(int vertexCount = 8, int edgeCount = 12);
     void drawGraph(const std::vector<Color>& edgeColors = {}) const;
 };
 
