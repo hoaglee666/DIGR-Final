@@ -11,7 +11,8 @@ sudo apt install -y \
     cmake \
     pkg-config \
     gdb \
-    make
+    make \
+    libopencv-dev
 ```
 
 raylib
@@ -229,3 +230,38 @@ manually with a left-click or generated as part of a random graph. Edges use
 a blend of their endpoint colors, and their weight markers use the same color
 family. The source and target keep their special green and red fills. Imported
 vertices also receive colors when displayed.
+
+
+## Automatic graph recognition (Stage 2)
+
+Stage 2 begins with image preprocessing and circular vertex candidate detection.
+The recognition module reads an image with OpenCV, converts it to grayscale,
+reduces noise, improves local contrast, and detects likely circular vertices.
+Detected centers and radii are reported in the original image's pixel
+coordinates. At this stage they are candidates only: this module does not
+create or replace graph vertices.
+
+### OpenCV dependency
+
+On Ubuntu, install OpenCV's development package:
+
+```bash
+sudo apt update
+sudo apt install -y libopencv-dev
+```
+
+On Windows, install an OpenCV development build and make sure CMake can locate
+its package configuration (for example, by setting `OpenCV_DIR` to the
+directory containing `OpenCVConfig.cmake`). OpenCV must be available before
+configuring the project.
+
+Then configure and build as usual:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+The CMake build now includes `graph_recognition_tests`, which checks detection
+of synthetic circular vertices and invalid input handling.
