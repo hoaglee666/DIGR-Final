@@ -182,40 +182,131 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   const Vector2 mouse = getLogicalMousePosition();
 
   if (editor.showSampleMenu) {
-    if (IsKeyPressed(KEY_ESCAPE) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !CheckCollisionPointRec(mouse, {340, 185, 600, 390}))) {
+    const Rectangle menuBounds = {300, 145, 680, 465};
+    const Rectangle vertexInputBounds = {380, 405, 245, 42};
+    const Rectangle edgeInputBounds = {655, 405, 245, 42};
+    const Rectangle randomButtonBounds = {380, 465, 520, 42};
+
+    if (IsKeyPressed(KEY_ESCAPE)) {
       editor.showSampleMenu = false;
+      editor.randomCountInputFocus = 0;
       return;
     }
+
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-      int sample = -1;
-      if (CheckCollisionPointRec(mouse, {380, 255, 520, 42})) sample = 0;
-      else if (CheckCollisionPointRec(mouse, {380, 305, 520, 42})) sample = 1;
-      else if (CheckCollisionPointRec(mouse, {380, 355, 520, 42})) sample = 2;
-      else if (CheckCollisionPointRec(mouse, {380, 415, 520, 42})) {
-        if (graph.generateRandomGraph()) {
-          setEditorStatus(editor,
-              "Random graph generated: " +
-              std::to_string(graph.nodes.size()) + " vertices, " +
-              std::to_string(graph.edges.size()) + " edges (" +
-              (graph.directedMode ? "directed)." : "undirected)."));
-          editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
-          editor.draggingNode = -1; editor.showEdgeEditor = false;
-        } else setEditorStatus(editor, "Could not generate the random graph.");
+      if (!CheckCollisionPointRec(mouse, menuBounds)) {
         editor.showSampleMenu = false;
+        editor.randomCountInputFocus = 0;
         return;
       }
-      if (sample >= 0) {
-        graph.loadSampleGraph(sample);
+      if (CheckCollisionPointRec(mouse, vertexInputBounds)) {
+        editor.randomCountInputFocus = 1;
+        return;
+      }
+      if (CheckCollisionPointRec(mouse, edgeInputBounds)) {
+        editor.randomCountInputFocus = 2;
+        return;
+      }
+      if (CheckCollisionPointRec(mouse, {380, 245, 520, 42})) {
+        graph.loadSampleGraph(0);
         editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
-        editor.draggingNode = -1; editor.showEdgeEditor = false;
-        setEditorStatus(editor, sample == 0 ? "Weighted detour sample loaded." : sample == 1 ? "Undirected network sample loaded." : "Directed network sample loaded.");
+        editor.draggingNode = -1;
+        editor.showEdgeEditor = false;
+        setEditorStatus(editor, "Weighted detour sample loaded.");
         editor.showSampleMenu = false;
         return;
       }
+      if (CheckCollisionPointRec(mouse, {380, 295, 520, 42})) {
+        graph.loadSampleGraph(1);
+        editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
+        editor.draggingNode = -1;
+        editor.showEdgeEditor = false;
+        setEditorStatus(editor, "Undirected network sample loaded.");
+        editor.showSampleMenu = false;
+        return;
+      }
+      if (CheckCollisionPointRec(mouse, {380, 345, 520, 42})) {
+        graph.loadSampleGraph(2);
+        editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
+        editor.draggingNode = -1;
+        editor.showEdgeEditor = false;
+        setEditorStatus(editor, "Directed network sample loaded.");
+        editor.showSampleMenu = false;
+        return;
+      }
+      if (CheckCollisionPointRec(mouse, randomButtonBounds)) {
+        editor.randomCountInputFocus = 0;
+      } else {
+        editor.randomCountInputFocus = 0;
+        return;
+      }
+    }
+
+    const auto generateFromInputs = [&]() {
+      int vertexCount = -1;
+      int edgeCount = -1;
+      try {
+        if (!editor.randomVertexCountInput.empty()) {
+          std::size_t parsed = 0;
+          vertexCount = std::stoi(editor.randomVertexCountInput, &parsed);
+          if (parsed != editor.randomVertexCountInput.size())
+            throw std::invalid_argument("vertex count");
+        }
+        if (!editor.randomEdgeCountInput.empty()) {
+          std::size_t parsed = 0;
+          edgeCount = std::stoi(editor.randomEdgeCountInput, &parsed);
+          if (parsed != editor.randomEdgeCountInput.size())
+            throw std::invalid_argument("edge count");
+        }
+      } catch (...) {
+        setEditorStatus(editor, "Enter whole numbers for vertex and edge counts.");
+        return false;
+      }
+
+      std::string error;
+      if (!graph.generateRandomGraph(vertexCount, edgeCount, &error)) {
+        setEditorStatus(editor, error.empty() ? "Could not generate the random graph." : error);
+        return false;
+      }
+
+      setEditorStatus(editor,
+          "Random graph generated: " + std::to_string(graph.nodes.size()) +
+          " vertices, " + std::to_string(graph.edges.size()) + " edges (" +
+          (graph.directedMode ? "directed)." : "undirected)."));
+      editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
+      editor.draggingNode = -1;
+      editor.showEdgeEditor = false;
+      editor.randomVertexCountInput.clear();
+      editor.randomEdgeCountInput.clear();
+      editor.randomCountInputFocus = 0;
+      editor.showSampleMenu = false;
+      return true;
+    };
+
+    if (IsKeyPressed(KEY_ENTER)) {
+      generateFromInputs();
+      return;
+    }
+
+    if (editor.randomCountInputFocus != 0) {
+      std::string& activeInput = editor.randomCountInputFocus == 1
+          ? editor.randomVertexCountInput : editor.randomEdgeCountInput;
+      if (IsKeyPressed(KEY_BACKSPACE) && !activeInput.empty())
+        activeInput.pop_back();
+      int character = GetCharPressed();
+      while (character > 0) {
+        if (character >= '0' && character <= '9' && activeInput.size() < 3)
+          activeInput.push_back(static_cast<char>(character));
+        character = GetCharPressed();
+      }
+    }
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, randomButtonBounds)) {
+      generateFromInputs();
+      return;
     }
     return;
   }
-
   // Saving and loading use a path-entry dialog. Relative paths are resolved
   // from the directory where the application was launched.
   if (editor.editingGraphFilePath) {
