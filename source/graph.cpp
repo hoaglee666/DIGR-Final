@@ -151,15 +151,17 @@ void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
                 DrawLineEx(arrowTip, left, 3.0f, edgeColor);
                 DrawLineEx(arrowTip, right, 3.0f, edgeColor);
             };
-            drawArrow(start, end);
+            const Vector2 reverseStart = {
+                to.pos.x - unit.x * NODE_RADIUS,
+                to.pos.y - unit.y * NODE_RADIUS};
+            const Vector2 reverseEnd = {
+                from.pos.x + unit.x * NODE_RADIUS,
+                from.pos.y + unit.y * NODE_RADIUS};
+            if (edge.reversed) drawArrow(reverseStart, reverseEnd);
+            else drawArrow(start, end);
             if (edge.bidirectional) {
-                const Vector2 reverseStart = {
-                    to.pos.x - unit.x * NODE_RADIUS,
-                    to.pos.y - unit.y * NODE_RADIUS};
-                const Vector2 reverseEnd = {
-                    from.pos.x + unit.x * NODE_RADIUS,
-                    from.pos.y + unit.y * NODE_RADIUS};
-                drawArrow(reverseStart, reverseEnd);
+                if (edge.reversed) drawArrow(start, end);
+                else drawArrow(reverseStart, reverseEnd);
             }
         } else {
             DrawLineEx(start, end, 3.0f, edgeColor);
