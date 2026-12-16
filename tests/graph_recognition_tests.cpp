@@ -53,6 +53,29 @@ void testDetectsCircularVertices() {
     expect(foundSecond, "the second circle center should be close to its source");
 }
 
+void testSortsVerticesInReadingOrder() {
+    std::vector<VertexCandidate> vertices = {
+        {{300.0f, 205.0f}, 20.0f},
+        {{80.0f, 102.0f}, 20.0f},
+        {{210.0f, 100.0f}, 20.0f},
+        {{80.0f, 205.0f}, 20.0f},
+        {{300.0f, 100.0f}, 20.0f}
+    };
+
+    sortVertexCandidatesReadingOrder(vertices);
+    const std::vector<cv::Point2f> expected = {
+        {80.0f, 102.0f}, {210.0f, 100.0f}, {300.0f, 100.0f},
+        {80.0f, 205.0f}, {300.0f, 205.0f}
+    };
+    expect(vertices.size() == expected.size(),
+           "reading-order sort should preserve every vertex");
+    for (std::size_t i = 0; i < std::min(vertices.size(), expected.size()); ++i) {
+        expect(std::abs(vertices[i].center.x - expected[i].x) < 0.01f &&
+               std::abs(vertices[i].center.y - expected[i].y) < 0.01f,
+               "vertices should be ordered top-to-bottom, then left-to-right");
+    }
+}
+
 void testDetectsStraightEdge() {
     cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
@@ -205,6 +228,7 @@ void testRejectsInvalidInput() {
 
 int main() {
     testDetectsCircularVertices();
+    testSortsVerticesInReadingOrder();
     testDetectsStraightEdge();
     testRejectsPartialStraightLine();
     testDetectsCurvedEdgeAboveAxis();
