@@ -247,7 +247,7 @@ On Ubuntu, install OpenCV's development package:
 
 ```bash
 sudo apt update
-sudo apt install -y libopencv-dev
+sudo apt install -y libopencv-dev libtesseract-dev tesseract-ocr
 ```
 
 On Windows, install an OpenCV development build and make sure CMake can locate
