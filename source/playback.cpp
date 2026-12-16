@@ -18,7 +18,7 @@ std::string makeGraphSignature(const GraphApp& graph) {
     for (const Node& node : graph.nodes)
         out << "|N" << node.id << ',' << node.pos.x << ',' << node.pos.y;
     for (const Edge& edge : graph.edges)
-        out << "|E" << edge.u << ',' << edge.v << ',' << edge.weight << ',' << edge.directed;
+        out << "|E" << edge.u << ',' << edge.v << ',' << edge.weight << ',' << edge.directed << ',' << edge.bidirectional << ',' << edge.reversed;
     return out.str();
 }
 
