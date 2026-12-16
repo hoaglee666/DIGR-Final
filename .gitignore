@@ -1,0 +1,26 @@
+# CMake build output
+/build/
+/cmake-build-*/
+
+# Compiled application and object/library files
+/dijkstra
+/dijkstra.exe
+*.o
+*.obj
+*.a
+*.so
+*.dll
+*.exe
+
+# Generated graph files (keep the output folder placeholder)
+/output/*
+!/output/.gitkeep
+
+# Logs and temporary/editor files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
