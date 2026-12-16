@@ -285,8 +285,8 @@ void drawHelpPopup() {
       "ENTER confirms vertex import; ESC cancels"};
   int y = 198;
   for (const char *line : controls) {
-    drawText(line, 365, y, 16, TEXT);
-    y += 30;
+    drawText(line, 365, y, 14, TEXT);
+    y += 24;
   }
   drawText("Click outside this panel or press X to close.", 365, 578, 16,
            MUTED);
