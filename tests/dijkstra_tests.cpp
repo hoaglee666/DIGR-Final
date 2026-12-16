@@ -339,6 +339,41 @@ void testInvalidMatrixImportDoesNotReplaceGraph() {
     std::remove(path.c_str());
 }
 
+void testBuiltInSamplesAndRandomGraph() {
+    GraphApp graph;
+    expect(graph.loadSampleGraph(0) && graph.nodes.size() == 4 &&
+               graph.startNode == 0 && graph.targetNode == 3,
+           "sample presets: loads weighted detour graph",
+           "Expected the existing four-vertex weighted detour sample.");
+    expect(graph.loadSampleGraph(1) && !graph.directedMode &&
+               graph.nodes.size() == 6 && graph.edges.size() == 8,
+           "sample presets: loads undirected network",
+           "Expected a six-vertex undirected sample with eight edges.");
+    expect(graph.loadSampleGraph(2) && graph.directedMode &&
+               graph.nodes.size() == 6 && graph.edges.size() == 9,
+           "sample presets: loads directed network",
+           "Expected a six-vertex directed sample with nine edges.");
+
+    graph.directedMode = false;
+    const bool generated = graph.generateRandomGraph(8, 12);
+    expect(generated && graph.nodes.size() == 8 && graph.edges.size() == 12,
+           "random graph: creates requested vertex and edge counts",
+           "Expected eight vertices and twelve edges.");
+    expect(graph.startNode == 0 && graph.targetNode == 7,
+           "random graph: selects first and last vertices",
+           "Expected source 0 and target 7.");
+    bool validWeights = true;
+    for (const Edge& edge : graph.edges)
+        validWeights = validWeights && edge.weight >= 1 && edge.weight <= 20 &&
+                       edge.u >= 0 && edge.u < 8 && edge.v >= 0 && edge.v < 8 &&
+                       edge.u != edge.v;
+    expect(validWeights, "random graph: uses valid endpoints and positive weights",
+           "Found an invalid endpoint, self-loop, or weight outside 1-20.");
+    expect(!graph.generateRandomGraph(2, 1),
+           "random graph: rejects impossible edge counts",
+           "A graph with two vertices requires at least one edge.");
+}
+
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
@@ -388,6 +423,7 @@ int main() {
     testAdjacencyMatrixImport();
     testEdgeListImport();
     testInvalidMatrixImportDoesNotReplaceGraph();
+    testBuiltInSamplesAndRandomGraph();
     testInvalidInputs();
 
     if (failures == 0) {
