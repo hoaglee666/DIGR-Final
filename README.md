@@ -175,6 +175,6 @@ Select **LOAD SAMPLE** to open the graph chooser. It includes:
 - **Weighted detour**: the original four-vertex directed example.
 - **Undirected network**: a six-vertex weighted undirected graph.
 - **Directed network**: a six-vertex weighted directed graph.
-- **Random graph**: generates eight vertices and twelve edges, using the current directed/undirected mode. Edge weights are random integers from 1 to 20. The generator starts with a chain, so an undirected generated graph is connected. The first and last vertices are selected as source and target.
+- **Random graph**: generates 5-50 vertices and a random number of edges (at least n-1, up to the 150-edge program limit). Every generation randomly chooses directed or undirected mode, scatters vertices across the canvas, selects distinct random source and target vertices, and assigns weights from 1 to 20. A randomized path is created between the endpoints first, guaranteeing that Dijkstra has a route to calculate. Graph size, layout, connections, weights, direction, and endpoints can all change between runs.
 
 The application explicitly enables the normal system mouse cursor at startup.
