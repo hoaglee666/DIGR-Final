@@ -289,9 +289,9 @@ void drawHelpPopup() {
   int y = 198;
   for (const char *line : controls) {
     drawText(line, 365, y, 14, TEXT);
-    y += 24;
+    y += 20;
   }
-  drawText("Click outside this panel or press X to close.", 365, 578, 16,
+  drawText("Click outside this panel or press X to close.", 365, 590, 16,
            MUTED);
 }
 
@@ -436,7 +436,7 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
       const Vector2 a = graph.nodes[candidate.u].pos;
       const Vector2 b = graph.nodes[candidate.v].pos;
       DrawLineEx(a, b, 5.0f, Color{255, 165, 55, 230});
-      DrawCircleV((a + b) * 0.5f, 5.0f, Color{255, 220, 150, 255});
+      DrawCircleV({(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f}, 5.0f, Color{255, 220, 150, 255});
       DrawText(TextFormat("%d", static_cast<int>(i + 1)),
                static_cast<int>((a.x + b.x) * 0.5f + 8),
                static_cast<int>((a.y + b.y) * 0.5f - 16), 14,
