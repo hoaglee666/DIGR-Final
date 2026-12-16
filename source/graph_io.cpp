@@ -6,8 +6,8 @@
 #include <iomanip>
 #include <limits>
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
 
 namespace {
 bool validIndex(int index, std::size_t count) {
@@ -99,62 +99,52 @@ bool validateGraph(const GraphApp& graph, std::string& error) {
     }
     return true;
 }
+
+Vector2 importedNodePosition(int index, int count) {
+    constexpr float PI = 3.14159265358979323846f;
+    constexpr float CENTER_X = 470.0f;
+    constexpr float CENTER_Y = 390.0f;
+    constexpr float RADIUS_X = 350.0f;
+    constexpr float RADIUS_Y = 205.0f;
+    const float angle = -PI / 2.0f +
+        (2.0f * PI * static_cast<float>(index) / static_cast<float>(count));
+    return {CENTER_X + RADIUS_X * std::cos(angle),
+            CENTER_Y + RADIUS_Y * std::sin(angle)};
 }
 
-bool saveGraphToFile(const GraphApp& graph, const std::string& path,
-                     std::string& error) {
-    if (path.empty()) {
-        error = "Enter a file path.";
+bool createImportedVertices(GraphApp& graph, int count, std::string& error) {
+    if (count < 1 || count > MAX_VERTICES) {
+        error = "Imported vertex count must be between 1 and 50.";
         return false;
     }
-    if (!validateGraph(graph, error)) return false;
-
-    std::ofstream output(path);
-    if (!output) {
-        error = "Could not open the file for writing.";
-        return false;
+    for (int i = 0; i < count; ++i) {
+        if (!graph.addNode(importedNodePosition(i, count))) {
+            error = "Could not create imported vertices.";
+            return false;
+        }
+        if (!graph.renameNode(i, std::to_string(i + 1))) {
+            error = "Could not assign imported vertex labels.";
+            return false;
+        }
     }
-
-    output << "DIGRAPH 1\n";
-    output << "MODE " << (graph.directedMode ? 1 : 0) << '\n';
-    output << "NODES " << graph.nodes.size() << '\n';
-    output << std::setprecision(std::numeric_limits<float>::max_digits10);
-    for (const Node& node : graph.nodes) {
-        output << "NODE " << std::quoted(node.label) << ' '
-               << node.pos.x << ' ' << node.pos.y << '\n';
-    }
-    output << "EDGES " << graph.edges.size() << '\n';
-    for (const Edge& edge : graph.edges) {
-        output << "EDGE " << edge.u << ' ' << edge.v << ' ' << edge.weight
-               << ' ' << (edge.directed ? 1 : 0)
-               << ' ' << (edge.bidirectional ? 1 : 0)
-               << ' ' << (edge.reversed ? 1 : 0) << '\n';
-    }
-    output << "SELECTION " << graph.startNode << ' '
-           << graph.targetNode << '\n';
-
-    if (!output) {
-        error = "An error occurred while writing the graph file.";
-        return false;
-    }
-    error.clear();
+    graph.startNode = -1;
+    graph.targetNode = -1;
     return true;
 }
 
-bool loadGraphFromFile(GraphApp& graph, const std::string& path,
-                       std::string& error) {
-    if (path.empty()) {
-        error = "Enter a file path.";
+bool readDirectionMode(std::istream& input, bool& directed,
+                        std::string& error) {
+    std::string mode;
+    if (!(input >> mode) || (mode != "DIRECTED" && mode != "UNDIRECTED")) {
+        error = "Expected DIRECTED or UNDIRECTED after the format header.";
         return false;
     }
+    directed = mode == "DIRECTED";
+    return true;
+}
 
-    std::ifstream input(path);
-    if (!input) {
-        error = "Could not open the file.";
-        return false;
-    }
-
-    GraphApp loaded;
+bool loadNativeGraph(std::istream& input, GraphApp& loaded,
+                     std::string& error) {
     std::string token;
     int version = 0;
     int mode = 0;
@@ -162,7 +152,7 @@ bool loadGraphFromFile(GraphApp& graph, const std::string& path,
     int edgeCount = 0;
 
     if (!(input >> token >> version) || token != "DIGRAPH" || version != 1) {
-        error = "Unsupported file format or version.";
+        error = "Unsupported native graph format or version.";
         return false;
     }
     if (!(input >> token >> mode) || token != "MODE" ||
@@ -219,13 +209,185 @@ bool loadGraphFromFile(GraphApp& graph, const std::string& path,
         error = "Invalid source/target selection section.";
         return false;
     }
+    return true;
+}
 
+bool loadAdjacencyMatrix(std::istream& input, GraphApp& loaded,
+                         std::string& error) {
+    int count = 0;
+    bool directed = false;
+    if (!(input >> count) || !readDirectionMode(input, directed, error))
+        return false;
+    if (!createImportedVertices(loaded, count, error)) return false;
+    loaded.directedMode = directed;
+
+    std::vector<std::vector<int>> matrix(
+        static_cast<std::size_t>(count),
+        std::vector<int>(static_cast<std::size_t>(count), 0));
+    for (int row = 0; row < count; ++row) {
+        for (int column = 0; column < count; ++column) {
+            int weight = 0;
+            if (!(input >> weight) || weight < 0) {
+                error = "The adjacency matrix contains missing or negative weights.";
+                return false;
+            }
+            matrix[row][column] = weight;
+        }
+    }
+
+    for (int i = 0; i < count; ++i) {
+        if (matrix[i][i] != 0) {
+            error = "Self-loops are not supported; matrix diagonal values must be 0.";
+            return false;
+        }
+        if (!directed) {
+            for (int j = i + 1; j < count; ++j) {
+                if (matrix[i][j] != matrix[j][i]) {
+                    error = "An undirected adjacency matrix must be symmetric.";
+                    return false;
+                }
+            }
+        }
+    }
+
+    for (int i = 0; i < count; ++i) {
+        const int firstColumn = directed ? 0 : i + 1;
+        for (int j = firstColumn; j < count; ++j) {
+            const int weight = matrix[i][j];
+            if (weight > 0 && !loaded.addEdge(i, j, weight)) {
+                error = "The adjacency matrix creates too many edges.";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool loadEdgeList(std::istream& input, GraphApp& loaded,
+                  std::string& error) {
+    int nodeCount = 0;
+    int edgeCount = 0;
+    bool directed = false;
+    if (!(input >> nodeCount >> edgeCount) ||
+        !readDirectionMode(input, directed, error)) return false;
+    if (edgeCount < 0 || edgeCount > MAX_EDGES) {
+        error = "Imported edge count must be between 0 and 150.";
+        return false;
+    }
+    if (!createImportedVertices(loaded, nodeCount, error)) return false;
+    loaded.directedMode = directed;
+
+    for (int i = 0; i < edgeCount; ++i) {
+        int from = 0;
+        int to = 0;
+        int weight = 0;
+        if (!(input >> from >> to >> weight)) {
+            error = "The edge list contains an incomplete edge.";
+            return false;
+        }
+        --from;
+        --to;
+        if (weight < 0 || from < 0 || to < 0 ||
+            from >= nodeCount || to >= nodeCount || from == to) {
+            error = "An edge has an invalid endpoint or negative weight.";
+            return false;
+        }
+        if (!loaded.addEdge(from, to, weight)) {
+            error = "The edge list contains a duplicate edge or exceeds the edge limit.";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool hasOnlyTrailingWhitespace(std::istream& input) {
     input >> std::ws;
-    if (!input.eof()) {
-        error = "Unexpected extra data at the end of the file.";
+    return input.eof();
+}
+}
+
+bool saveGraphToFile(const GraphApp& graph, const std::string& path,
+                     std::string& error) {
+    if (path.empty()) {
+        error = "Enter a file path.";
+        return false;
+    }
+    if (!validateGraph(graph, error)) return false;
+
+    std::ofstream output(path);
+    if (!output) {
+        error = "Could not open the file for writing. Check that the folder exists.";
         return false;
     }
 
+    output << "DIGRAPH 1\n";
+    output << "MODE " << (graph.directedMode ? 1 : 0) << '\n';
+    output << "NODES " << graph.nodes.size() << '\n';
+    output << std::setprecision(std::numeric_limits<float>::max_digits10);
+    for (const Node& node : graph.nodes) {
+        output << "NODE " << std::quoted(node.label) << ' '
+               << node.pos.x << ' ' << node.pos.y << '\n';
+    }
+    output << "EDGES " << graph.edges.size() << '\n';
+    for (const Edge& edge : graph.edges) {
+        output << "EDGE " << edge.u << ' ' << edge.v << ' ' << edge.weight
+               << ' ' << (edge.directed ? 1 : 0)
+               << ' ' << (edge.bidirectional ? 1 : 0)
+               << ' ' << (edge.reversed ? 1 : 0) << '\n';
+    }
+    output << "SELECTION " << graph.startNode << ' '
+           << graph.targetNode << '\n';
+
+    if (!output) {
+        error = "An error occurred while writing the graph file.";
+        return false;
+    }
+    error.clear();
+    return true;
+}
+
+bool loadGraphFromFile(GraphApp& graph, const std::string& path,
+                       std::string& error) {
+    if (path.empty()) {
+        error = "Enter a file path.";
+        return false;
+    }
+    std::ifstream input(path);
+    if (!input) {
+        error = "Could not open the file.";
+        return false;
+    }
+
+    std::string format;
+    if (!(input >> format)) {
+        error = "The graph file is empty.";
+        return false;
+    }
+    input.clear();
+    input.seekg(0);
+
+    GraphApp loaded;
+    bool success = false;
+    if (format == "DIGRAPH") {
+        success = loadNativeGraph(input, loaded, error);
+    } else if (format == "MATRIX") {
+        std::string header;
+        input >> header;
+        success = loadAdjacencyMatrix(input, loaded, error);
+    } else if (format == "EDGE_LIST") {
+        std::string header;
+        input >> header;
+        success = loadEdgeList(input, loaded, error);
+    } else {
+        error = "Unknown graph format. Use DIGRAPH, MATRIX, or EDGE_LIST.";
+        return false;
+    }
+
+    if (!success) return false;
+    if (!hasOnlyTrailingWhitespace(input)) {
+        error = "Unexpected extra data at the end of the file.";
+        return false;
+    }
     if (!validateGraph(loaded, error)) return false;
 
     graph = std::move(loaded);
