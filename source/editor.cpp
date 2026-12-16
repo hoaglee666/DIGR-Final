@@ -181,6 +181,37 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     editor.statusTime -= dt;
   const Vector2 mouse = getLogicalMousePosition();
 
+  if (editor.showSampleMenu) {
+    if (IsKeyPressed(KEY_ESCAPE) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !CheckCollisionPointRec(mouse, {340, 205, 600, 330}))) {
+      editor.showSampleMenu = false;
+      return;
+    }
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+      int sample = -1;
+      if (CheckCollisionPointRec(mouse, {380, 275, 520, 42})) sample = 0;
+      else if (CheckCollisionPointRec(mouse, {380, 325, 520, 42})) sample = 1;
+      else if (CheckCollisionPointRec(mouse, {380, 375, 520, 42})) sample = 2;
+      else if (CheckCollisionPointRec(mouse, {380, 435, 520, 42})) {
+        if (graph.generateRandomGraph(8, 12)) {
+          setEditorStatus(editor, "Random graph generated: 8 vertices, 12 edges.");
+          editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
+          editor.draggingNode = -1; editor.showEdgeEditor = false;
+        } else setEditorStatus(editor, "Could not generate the random graph.");
+        editor.showSampleMenu = false;
+        return;
+      }
+      if (sample >= 0) {
+        graph.loadSampleGraph(sample);
+        editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
+        editor.draggingNode = -1; editor.showEdgeEditor = false;
+        setEditorStatus(editor, sample == 0 ? "Weighted detour sample loaded." : sample == 1 ? "Undirected network sample loaded." : "Directed network sample loaded.");
+        editor.showSampleMenu = false;
+        return;
+      }
+    }
+    return;
+  }
+
   // Saving and loading use a path-entry dialog. Relative paths are resolved
   // from the directory where the application was launched.
   if (editor.editingGraphFilePath) {
@@ -427,13 +458,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
 
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
       CheckCollisionPointRec(mouse, SAMPLE_BUTTON)) {
-    graph.loadWeightedDetourSample();
-    editor.selectedNode = -1;
-    editor.selectedEdge = -1;
-    editor.edgeStartNode = -1;
-    editor.draggingNode = -1;
-    setEditorStatus(editor, "Weighted detour sample loaded. Select Run when "
-                            "the algorithm controls are available.");
+    editor.showSampleMenu = true;
     return;
   }
 
