@@ -34,6 +34,7 @@ struct GraphApp {
 
     bool addNode(Vector2 position);
     bool addEdge(int u, int v, int weight);
+    bool renameNode(int nodeIndex, const std::string& newLabel);
     bool moveNode(int nodeIndex, Vector2 newPosition);
     bool deleteNode(int nodeIndex);
     bool deleteEdge(int edgeIndex);
