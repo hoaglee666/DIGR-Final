@@ -15,6 +15,8 @@ struct EditorState {
     bool showHelp = false;
     bool showEdgeEditor = false;
     bool editingEdgeWeight = false;
+    bool editingNodeLabel = false;
+    std::string nodeLabelInput;
     std::string edgeWeightInput;
     std::string weightInput;
 
