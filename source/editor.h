@@ -13,6 +13,7 @@ struct EditorState {
 
     bool enteringWeight = false;
     bool showHelp = false;
+    bool showSampleMenu = false;
     bool showEdgeEditor = false;
     bool editingEdgeWeight = false;
     bool editingNodeLabel = false;
