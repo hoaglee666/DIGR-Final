@@ -108,7 +108,7 @@ void testDetectsBroadCurvedEdge() {
     // The curve bows 105 pixels away from the chord. This exceeds the
     // previous detector's effective 45-pixel sagitta limit.
     const std::vector<cv::Point> curve = {
-        {78, 150}, {115, 75}, {210, 45}, {305, 75}, {342, 150}
+        {67, 133}, {132, 71}, {210, 45}, {288, 71}, {353, 133}
     };
     cv::polylines(image, curve, false, cv::Scalar(0), 3, cv::LINE_AA);
 
