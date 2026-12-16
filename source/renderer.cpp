@@ -416,11 +416,13 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
     DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
     DrawRectangleRounded({350, 255, 580, 210}, 0.04f, 8, PANEL_BG);
     drawText(editor.graphFileSaveMode ? "SAVE GRAPH" : "LOAD GRAPH", 390, 280, 23, TEXT);
-    DrawRectangleRounded({390, 325, 500, 44}, 0.08f, 8, PANEL_ALT);
+    DrawRectangleRounded({390, 325, 390, 44}, 0.08f, 8, PANEL_ALT);
     const std::string shown = editor.graphFilePath.empty() ? "_" : editor.graphFilePath;
-    drawText(shown.c_str(), 405, 335, 19, TEXT);
+    drawText(shown.c_str(), 405, 335, 17, TEXT);
+    if (!editor.graphFileSaveMode)
+      drawButton({790, 325, 100, 44}, "BROWSE", false, true);
     drawText("Enter = confirm     Esc = cancel", 390, 390, 16, MUTED);
-    drawText("Default: output/my_graph.txt", 390, 420, 14, MUTED);
+    drawText(editor.graphFileSaveMode ? "Default: output/my_graph.txt" : "Choose a .txt file or type its path.", 390, 420, 14, MUTED);
     if (editor.statusTime > 0.0f)
       drawText(editor.statusMessage.c_str(), 390, 445, 13, MUTED);
   }
