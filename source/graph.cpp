@@ -5,6 +5,7 @@
 #include <cctype>
 #include <random>
 #include <cstdint>
+#include <utility>
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
