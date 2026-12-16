@@ -315,15 +315,17 @@ void drawEdgeEditor(const GraphApp &graph, const EditorState &editor) {
 
 void drawSampleMenu() {
   DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.68f));
-  DrawRectangleRounded({340, 205, 600, 330}, 0.035f, 10, PANEL_BG);
-  drawText("LOAD A GRAPH", 385, 225, 24, TEXT);
-  drawText("Choose a preset or generate a random graph.", 385, 255, 16, MUTED);
-  drawButton({380, 275, 520, 42}, "WEIGHTED DETOUR (DIRECTED)", false, true);
-  drawButton({380, 325, 520, 42}, "UNDIRECTED NETWORK");
-  drawButton({380, 375, 520, 42}, "DIRECTED NETWORK");
-  drawButton({380, 435, 520, 42}, "RANDOM GRAPH (8 VERTICES, 12 EDGES)", false, true);
-  drawText("Random weights: 1-20. Current graph mode is used.", 385, 495, 14, MUTED);
-  drawText("Esc or click outside to cancel.", 385, 515, 14, MUTED);
+  DrawRectangleRounded({340, 185, 600, 390}, 0.035f, 10, PANEL_BG);
+  drawText("LOAD A GRAPH", 385, 205, 24, TEXT);
+  drawText("Choose a preset or generate a random graph.", 385, 235, 16, MUTED);
+  drawButton({380, 255, 520, 42}, "WEIGHTED DETOUR (DIRECTED)", false, true);
+  drawButton({380, 305, 520, 42}, "UNDIRECTED NETWORK");
+  drawButton({380, 355, 520, 42}, "DIRECTED NETWORK");
+  drawButton({380, 415, 520, 42}, "GENERATE RANDOM GRAPH", false, true);
+  drawText("5-50 vertices, up to 150 edges, random layout and weights.", 385, 495, 14, MUTED);
+  drawText("Randomly chooses directed or undirected mode.", 385, 515, 14, MUTED);
+  drawText("A route from source to target is guaranteed.", 385, 535, 14, MUTED);
+  drawText("Esc or click outside to cancel.", 385, 555, 14, MUTED);
 }
 
 void drawEdgeWeightDialog(const EditorState &editor) {
