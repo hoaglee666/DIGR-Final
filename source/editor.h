@@ -16,7 +16,10 @@ struct EditorState {
     bool showEdgeEditor = false;
     bool editingEdgeWeight = false;
     bool editingNodeLabel = false;
+    bool editingGraphFilePath = false;
+    bool graphFileSaveMode = false;
     std::string nodeLabelInput;
+    std::string graphFilePath = "my_graph.txt";
     std::string edgeWeightInput;
     std::string weightInput;
 
