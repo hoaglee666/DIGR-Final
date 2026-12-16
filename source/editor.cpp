@@ -182,16 +182,16 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   const Vector2 mouse = getLogicalMousePosition();
 
   if (editor.showSampleMenu) {
-    if (IsKeyPressed(KEY_ESCAPE) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !CheckCollisionPointRec(mouse, {340, 205, 600, 330}))) {
+    if (IsKeyPressed(KEY_ESCAPE) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !CheckCollisionPointRec(mouse, {340, 185, 600, 390}))) {
       editor.showSampleMenu = false;
       return;
     }
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
       int sample = -1;
-      if (CheckCollisionPointRec(mouse, {380, 275, 520, 42})) sample = 0;
-      else if (CheckCollisionPointRec(mouse, {380, 325, 520, 42})) sample = 1;
-      else if (CheckCollisionPointRec(mouse, {380, 375, 520, 42})) sample = 2;
-      else if (CheckCollisionPointRec(mouse, {380, 435, 520, 42})) {
+      if (CheckCollisionPointRec(mouse, {380, 255, 520, 42})) sample = 0;
+      else if (CheckCollisionPointRec(mouse, {380, 305, 520, 42})) sample = 1;
+      else if (CheckCollisionPointRec(mouse, {380, 355, 520, 42})) sample = 2;
+      else if (CheckCollisionPointRec(mouse, {380, 415, 520, 42})) {
         if (graph.generateRandomGraph()) {
           setEditorStatus(editor,
               "Random graph generated: " +
