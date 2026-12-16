@@ -26,6 +26,58 @@ bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
 
 // Scores a quadratic Bezier path against the distance-to-edge image.
 // The endpoints are trimmed to avoid mistaking the vertex outlines for edges.
+bool hasArrowheadAtVertex(const std::vector<cv::Vec4i>& lines,
+                         const cv::Point2f& center,
+                         const cv::Point2f& towardOther,
+                         float radius) {
+    struct Arm {
+        cv::Point2f tip;
+        cv::Point2f base;
+        float along = 0.0f;
+        float side = 0.0f;
+        float length = 0.0f;
+    };
+    std::vector<Arm> arms;
+    const cv::Point2f normal(-towardOther.y, towardOther.x);
+
+    for (const cv::Vec4i& line : lines) {
+        const cv::Point2f p(static_cast<float>(line[0]), static_cast<float>(line[1]));
+        const cv::Point2f q(static_cast<float>(line[2]), static_cast<float>(line[3]));
+        const float segmentLength = cv::norm(q - p);
+        if (segmentLength < 6.0f || segmentLength > 38.0f) continue;
+
+        for (int endpoint = 0; endpoint < 2; ++endpoint) {
+            const cv::Point2f tip = endpoint == 0 ? p : q;
+            const cv::Point2f base = endpoint == 0 ? q : p;
+            const cv::Point2f fromCenter = tip - center;
+            const float tipAlong = fromCenter.dot(towardOther);
+            const float tipSide = std::abs(fromCenter.dot(normal));
+            const float baseAlong = (base - tip).dot(towardOther);
+            const float baseSide = (base - tip).dot(normal);
+
+            // The V's point must sit close to the node boundary; both arms
+            // should extend away from the node and to opposite sides.
+            if (tipAlong < radius - 5.0f || tipAlong > radius + 15.0f ||
+                tipSide > 11.0f || baseAlong < 5.0f || baseAlong > 34.0f ||
+                std::abs(baseSide) < 3.0f || std::abs(baseSide) > 25.0f)
+                continue;
+            arms.push_back({tip, base, baseAlong, baseSide, segmentLength});
+        }
+    }
+
+    for (std::size_t i = 0; i < arms.size(); ++i) {
+        for (std::size_t j = i + 1; j < arms.size(); ++j) {
+            const Arm& a = arms[i];
+            const Arm& b = arms[j];
+            if (cv::norm(a.tip - b.tip) > 9.0f) continue;
+            if (a.side * b.side >= 0.0f) continue;
+            if (std::abs(a.along - b.along) > 17.0f) continue;
+            return true;
+        }
+    }
+    return false;
+}
+
 float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
                  const cv::Point2f& control, const cv::Point2f& end,
                  float firstT, float lastT, int sampleCount) {
@@ -129,6 +181,10 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
 
     cv::Mat edges;
     cv::Canny(gray, edges, 45.0, 135.0);
+
+    // Arrowhead detection uses short line segments near each endpoint.
+    std::vector<cv::Vec4i> arrowLines;
+    cv::HoughLinesP(edges, arrowLines, 1.0, CV_PI / 180.0, 7, 6.0, 5.0);
 
     // First pass: preserve the existing probabilistic-Hough straight detector.
     std::vector<cv::Vec4i> lines;
@@ -237,6 +293,28 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
             if (bestScore > 0.0f)
                 candidates.push_back({u, v, bestScore});
         }
+    }
+
+    // Enrich each topological connection with arrowhead direction.
+    // An open V is accepted: its two arms converge near a vertex and extend
+    // backwards on opposite sides of the edge axis.
+    for (EdgeCandidate& candidate : candidates) {
+        const cv::Point2f a(vertices[candidate.u].center.x,
+                            vertices[candidate.u].center.y);
+        const cv::Point2f b(vertices[candidate.v].center.x,
+                            vertices[candidate.v].center.y);
+        const cv::Point2f delta = b - a;
+        const float length = cv::norm(delta);
+        if (length < 1.0f) continue;
+        const cv::Point2f axis = delta * (1.0f / length);
+        const bool arrowAtU = hasArrowheadAtVertex(
+            arrowLines, a, axis, vertices[candidate.u].radius);
+        const bool arrowAtV = hasArrowheadAtVertex(
+            arrowLines, b, axis * -1.0f, vertices[candidate.v].radius);
+        candidate.directed = arrowAtU || arrowAtV;
+        candidate.reversed = arrowAtU && !arrowAtV;
+        candidate.bidirectional = arrowAtU && arrowAtV;
+        candidate.directionConfidence = candidate.directed ? 0.72f : 0.0f;
     }
 
     return candidates;
