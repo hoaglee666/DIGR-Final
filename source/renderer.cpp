@@ -35,300 +35,326 @@ namespace {
 Font interfaceFont{};
 bool customInterfaceFontLoaded = false;
 
-void drawText(const char* text, int x, int y, int fontSize, Color color) {
-    DrawTextEx(interfaceFont, text, {static_cast<float>(x), static_cast<float>(y)},
-               static_cast<float>(fontSize), UI_TEXT_SPACING, color);
+void drawText(const char *text, int x, int y, int fontSize, Color color) {
+  DrawTextEx(interfaceFont, text,
+             {static_cast<float>(x), static_cast<float>(y)},
+             static_cast<float>(fontSize), UI_TEXT_SPACING, color);
 }
 
-int measureText(const char* text, int fontSize) {
-    return static_cast<int>(MeasureTextEx(interfaceFont, text,
-        static_cast<float>(fontSize), UI_TEXT_SPACING).x);
+int measureText(const char *text, int fontSize) {
+  return static_cast<int>(MeasureTextEx(interfaceFont, text,
+                                        static_cast<float>(fontSize),
+                                        UI_TEXT_SPACING)
+                              .x);
 }
-}
+} // namespace
 
-void drawButton(Rectangle rect, const char* label, bool active = false, bool primary = false) {
-    const Color fill = primary ? Color{43, 112, 190, 255} :
-                       active ? Color{35, 126, 103, 255} : BUTTON_BG;
-    DrawRectangleRounded(rect, 0.2f, 8, fill);
-    const int fontSize = rect.width < 80.0f ? 13 : 16;
-    const int width = measureText(label, fontSize);
-    drawText(label, static_cast<int>(rect.x + (rect.width - width) / 2),
-             static_cast<int>(rect.y + (rect.height - fontSize) / 2 - 1),
-             fontSize, TEXT);
+void drawButton(Rectangle rect, const char *label, bool active = false,
+                bool primary = false) {
+  const Color fill = primary  ? Color{43, 112, 190, 255}
+                     : active ? Color{35, 126, 103, 255}
+                              : BUTTON_BG;
+  DrawRectangleRounded(rect, 0.2f, 8, fill);
+  const int fontSize = rect.width < 80.0f ? 13 : 16;
+  const int width = measureText(label, fontSize);
+  drawText(label, static_cast<int>(rect.x + (rect.width - width) / 2),
+           static_cast<int>(rect.y + (rect.height - fontSize) / 2 - 1),
+           fontSize, TEXT);
 }
 
 std::string distanceText(long long distance) {
-    return distance >= INF ? "INF" : std::to_string(distance);
+  return distance >= INF ? "INF" : std::to_string(distance);
 }
 
-std::vector<Color> edgeColorsForStep(const GraphApp& graph, const AlgorithmStep* step) {
-    std::vector<Color> colors(graph.edges.size(), Color{145, 164, 187, 255});
-    if (!step) return colors;
-    if (step->type == StepType::Complete) {
-        for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size(); ++edgeIndex) {
-            const Edge& edge = graph.edges[edgeIndex];
-            for (std::size_t pathIndex = 0; pathIndex + 1 < step->finalPath.size(); ++pathIndex) {
-                const int from = step->finalPath[pathIndex];
-                const int to = step->finalPath[pathIndex + 1];
-                const bool matches = (edge.u == from && edge.v == to) ||
-                    (!edge.directed && edge.u == to && edge.v == from);
-                if (matches) {
-                    colors[edgeIndex] = GREEN_ACCENT;
-                    break;
-                }
-            }
-        }
-    }
-    if (step->activeFrom >= 0 && step->activeTo >= 0) {
-        for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size(); ++edgeIndex) {
-            const Edge& edge = graph.edges[edgeIndex];
-            const bool matches = (edge.u == step->activeFrom && edge.v == step->activeTo) ||
-                (!edge.directed && edge.u == step->activeTo && edge.v == step->activeFrom);
-            if (matches) {
-                colors[edgeIndex] = ORANGE_ACCENT;
-                break;
-            }
-        }
-    }
+std::vector<Color> edgeColorsForStep(const GraphApp &graph,
+                                     const AlgorithmStep *step) {
+  std::vector<Color> colors(graph.edges.size(), Color{145, 164, 187, 255});
+  if (!step)
     return colors;
-}
-
-void drawAlgorithmOverlay(const GraphApp& graph, const AlgorithmStep* step) {
-    if (!step) return;
-    for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
-        const Vector2 p = graph.nodes[i].pos;
-        if (i < step->visited.size() && step->visited[i])
-            DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                            NODE_RADIUS + 4.0f, GREEN_ACCENT);
-        if (static_cast<int>(i) == step->currentNode) {
-            DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                            NODE_RADIUS + 8.0f, ORANGE_ACCENT);
-            DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                            NODE_RADIUS + 12.0f, ORANGE_ACCENT);
+  if (step->type == StepType::Complete) {
+    for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size();
+         ++edgeIndex) {
+      const Edge &edge = graph.edges[edgeIndex];
+      for (std::size_t pathIndex = 0; pathIndex + 1 < step->finalPath.size();
+           ++pathIndex) {
+        const int from = step->finalPath[pathIndex];
+        const int to = step->finalPath[pathIndex + 1];
+        const bool matches = (edge.u == from && edge.v == to) ||
+                             (!edge.directed && edge.u == to && edge.v == from);
+        if (matches) {
+          colors[edgeIndex] = GREEN_ACCENT;
+          break;
         }
-        if (i < step->dist.size()) {
-            const std::string label = "d=" + distanceText(step->dist[i]);
-            const int width = measureText(label.c_str(), 15);
-            DrawRectangleRounded({p.x - width / 2.0f - 6.0f, p.y + 29.0f,
-                                  static_cast<float>(width + 12), 22.0f},
-                                 0.25f, 6, PANEL_ALT);
-            drawText(label.c_str(), static_cast<int>(p.x) - width / 2,
-                     static_cast<int>(p.y) + 32, 15, TEXT);
-        }
+      }
     }
+  }
+  if (step->activeFrom >= 0 && step->activeTo >= 0) {
+    for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size();
+         ++edgeIndex) {
+      const Edge &edge = graph.edges[edgeIndex];
+      const bool matches =
+          (edge.u == step->activeFrom && edge.v == step->activeTo) ||
+          (!edge.directed && edge.u == step->activeTo &&
+           edge.v == step->activeFrom);
+      if (matches) {
+        colors[edgeIndex] = ORANGE_ACCENT;
+        break;
+      }
+    }
+  }
+  return colors;
 }
 
-void drawSelection(const GraphApp& graph, const EditorState& editor) {
-    if (editor.selectedNode >= 0 && editor.selectedNode < static_cast<int>(graph.nodes.size())) {
-        const Vector2 p = graph.nodes[editor.selectedNode].pos;
-        DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                        NODE_RADIUS + 5.0f, ACCENT);
+void drawAlgorithmOverlay(const GraphApp &graph, const AlgorithmStep *step) {
+  if (!step)
+    return;
+  for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
+    const Vector2 p = graph.nodes[i].pos;
+    if (i < step->visited.size() && step->visited[i])
+      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
+                      NODE_RADIUS + 4.0f, GREEN_ACCENT);
+    if (static_cast<int>(i) == step->currentNode) {
+      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
+                      NODE_RADIUS + 8.0f, ORANGE_ACCENT);
+      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
+                      NODE_RADIUS + 12.0f, ORANGE_ACCENT);
     }
-    if (editor.selectedEdge >= 0 && editor.selectedEdge < static_cast<int>(graph.edges.size())) {
-        const Edge& edge = graph.edges[editor.selectedEdge];
-        DrawLineEx(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos, 6.0f, ACCENT);
+    if (i < step->dist.size()) {
+      const std::string label = "d=" + distanceText(step->dist[i]);
+      const int width = measureText(label.c_str(), 15);
+      DrawRectangleRounded({p.x - width / 2.0f - 6.0f, p.y + 29.0f,
+                            static_cast<float>(width + 12), 22.0f},
+                           0.25f, 6, PANEL_ALT);
+      drawText(label.c_str(), static_cast<int>(p.x) - width / 2,
+               static_cast<int>(p.y) + 32, 15, TEXT);
     }
-    if (editor.edgeStartNode >= 0 && editor.edgeStartNode < static_cast<int>(graph.nodes.size())) {
-        const Vector2 p = graph.nodes[editor.edgeStartNode].pos;
-        DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                        NODE_RADIUS + 8.0f, ORANGE_ACCENT);
-    }
+  }
 }
 
-void drawDistanceTable(const GraphApp& graph, const AlgorithmStep* step) {
-    drawText("VERTEX", 960, 184, 16, MUTED);
-    drawText("DISTANCE", 1030, 184, 16, MUTED);
-    drawText("PREV", 1160, 184, 16, MUTED);
-    DrawLine(960, 210, 1240, 210, DIVIDER);
-    if (!step) {
-        drawText("Press RUN to calculate the", 960, 232, 16, TEXT);
-        drawText("shortest path. The live distance", 960, 257, 16, TEXT);
-        drawText("table will appear here.", 960, 282, 16, TEXT);
-        return;
-    }
-    constexpr int visibleRows = 10;
-    const int count = std::min(static_cast<int>(graph.nodes.size()), visibleRows);
-    for (int i = 0; i < count; ++i) {
-        const int y = 220 + i * 22;
-        const bool finalized = i < static_cast<int>(step->visited.size()) && step->visited[i];
-        const Color rowColor = finalized ? GREEN_ACCENT : TEXT;
-        drawText(graph.nodes[i].label.c_str(), 970, y, 16, rowColor);
-        const std::string dist = i < static_cast<int>(step->dist.size())
-            ? distanceText(step->dist[i]) : "INF";
-        drawText(dist.c_str(), 1050, y, 16, rowColor);
-        std::string prev = "-";
-        if (i < static_cast<int>(step->prev.size()) && step->prev[i] >= 0 &&
-            step->prev[i] < static_cast<int>(graph.nodes.size()))
-            prev = graph.nodes[step->prev[i]].label;
-        drawText(prev.c_str(), 1170, y, 16, rowColor);
-    }
-    if (static_cast<int>(graph.nodes.size()) > visibleRows)
-        drawText(TextFormat("Showing %d of %d vertices", visibleRows,
-                            static_cast<int>(graph.nodes.size())),
-                 960, 448, 14, MUTED);
+void drawSelection(const GraphApp &graph, const EditorState &editor) {
+  if (editor.selectedNode >= 0 &&
+      editor.selectedNode < static_cast<int>(graph.nodes.size())) {
+    const Vector2 p = graph.nodes[editor.selectedNode].pos;
+    DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
+                    NODE_RADIUS + 5.0f, ACCENT);
+  }
+  if (editor.selectedEdge >= 0 &&
+      editor.selectedEdge < static_cast<int>(graph.edges.size())) {
+    const Edge &edge = graph.edges[editor.selectedEdge];
+    DrawLineEx(graph.nodes[edge.u].pos, graph.nodes[edge.v].pos, 6.0f, ACCENT);
+  }
+  if (editor.edgeStartNode >= 0 &&
+      editor.edgeStartNode < static_cast<int>(graph.nodes.size())) {
+    const Vector2 p = graph.nodes[editor.edgeStartNode].pos;
+    DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
+                    NODE_RADIUS + 8.0f, ORANGE_ACCENT);
+  }
 }
 
-void drawWrappedText(const std::string& text, int x, int& y, int maxWidth,
-                    int fontSize, int lineHeight, Color color) {
-    std::string line;
-    std::string word;
-    for (std::size_t i = 0; i <= text.size(); ++i) {
-        const char ch = i < text.size() ? text[i] : ' ';
-        if (ch == ' ') {
-            if (!word.empty()) {
-                const std::string candidate = line.empty() ? word : line + " " + word;
-                if (!line.empty() && measureText(candidate.c_str(), fontSize) > maxWidth) {
-                    drawText(line.c_str(), x, y, fontSize, color);
-                    y += lineHeight;
-                    line = word;
-                } else {
-                    line = candidate;
-                }
-                word.clear();
-            }
+void drawDistanceTable(const GraphApp &graph, const AlgorithmStep *step) {
+  drawText("VERTEX", 960, 184, 16, MUTED);
+  drawText("DISTANCE", 1030, 184, 16, MUTED);
+  drawText("PREV", 1160, 184, 16, MUTED);
+  DrawLine(960, 210, 1240, 210, DIVIDER);
+  if (!step) {
+    drawText("Press RUN to calculate the", 960, 232, 16, TEXT);
+    drawText("shortest path. The live distance", 960, 257, 16, TEXT);
+    drawText("table will appear here.", 960, 282, 16, TEXT);
+    return;
+  }
+  constexpr int visibleRows = 10;
+  const int count = std::min(static_cast<int>(graph.nodes.size()), visibleRows);
+  for (int i = 0; i < count; ++i) {
+    const int y = 220 + i * 22;
+    const bool finalized =
+        i < static_cast<int>(step->visited.size()) && step->visited[i];
+    const Color rowColor = finalized ? GREEN_ACCENT : TEXT;
+    drawText(graph.nodes[i].label.c_str(), 970, y, 16, rowColor);
+    const std::string dist = i < static_cast<int>(step->dist.size())
+                                 ? distanceText(step->dist[i])
+                                 : "INF";
+    drawText(dist.c_str(), 1050, y, 16, rowColor);
+    std::string prev = "-";
+    if (i < static_cast<int>(step->prev.size()) && step->prev[i] >= 0 &&
+        step->prev[i] < static_cast<int>(graph.nodes.size()))
+      prev = graph.nodes[step->prev[i]].label;
+    drawText(prev.c_str(), 1170, y, 16, rowColor);
+  }
+  if (static_cast<int>(graph.nodes.size()) > visibleRows)
+    drawText(TextFormat("Showing %d of %d vertices", visibleRows,
+                        static_cast<int>(graph.nodes.size())),
+             960, 448, 14, MUTED);
+}
+
+void drawWrappedText(const std::string &text, int x, int &y, int maxWidth,
+                     int fontSize, int lineHeight, Color color) {
+  std::string line;
+  std::string word;
+  for (std::size_t i = 0; i <= text.size(); ++i) {
+    const char ch = i < text.size() ? text[i] : ' ';
+    if (ch == ' ') {
+      if (!word.empty()) {
+        const std::string candidate = line.empty() ? word : line + " " + word;
+        if (!line.empty() &&
+            measureText(candidate.c_str(), fontSize) > maxWidth) {
+          drawText(line.c_str(), x, y, fontSize, color);
+          y += lineHeight;
+          line = word;
         } else {
-            word.push_back(ch);
+          line = candidate;
         }
-    }
-    if (!line.empty()) {
-        drawText(line.c_str(), x, y, fontSize, color);
-        y += lineHeight;
-    }
-}
-
-void drawInformationPanel(const GraphApp& graph, const PlaybackState& playback) {
-    DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
-    drawText("DIJKSTRA STATE", 960, 140, 21, TEXT);
-    DrawLine(960, 170, 1240, 170, DIVIDER);
-    const AlgorithmStep* step = currentStep(playback);
-    drawDistanceTable(graph, step);
-    DrawLine(960, 470, 1240, 470, DIVIDER);
-    drawText("CURRENT STEP", 960, 488, 19, TEXT);
-    if (step) {
-        const int total = static_cast<int>(playback.result.steps.size());
-        drawText(TextFormat("STEP %d / %d", playback.stepIndex + 1, total),
-                 960, 518, 16, ACCENT);
-
-        std::string description = step->description;
-        const std::string totalMarker = " Total distance";
-        const std::size_t totalPos = description.find(totalMarker);
-        int y = 546;
-        if (totalPos != std::string::npos) {
-            const std::string pathLine = description.substr(0, totalPos);
-            const std::string distanceLine = description.substr(totalPos + 1);
-            drawWrappedText(pathLine, 960, y, 278, 15, 20, TEXT);
-            y += 3;
-            drawWrappedText(distanceLine, 960, y, 278, 15, 20, ACCENT);
-        } else {
-            drawWrappedText(description, 960, y, 278, 15, 20, TEXT);
-        }
+        word.clear();
+      }
     } else {
-        drawText("No algorithm steps yet.", 960, 520, 16, TEXT);
-        drawText("Choose a source and target,", 960, 546, 16, MUTED);
-        drawText("then press RUN.", 960, 571, 16, MUTED);
+      word.push_back(ch);
     }
+  }
+  if (!line.empty()) {
+    drawText(line.c_str(), x, y, fontSize, color);
+    y += lineHeight;
+  }
+}
+
+void drawInformationPanel(const GraphApp &graph,
+                          const PlaybackState &playback) {
+  DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
+  drawText("DIJKSTRA STATE", 960, 140, 21, TEXT);
+  DrawLine(960, 170, 1240, 170, DIVIDER);
+  const AlgorithmStep *step = currentStep(playback);
+  drawDistanceTable(graph, step);
+  DrawLine(960, 470, 1240, 470, DIVIDER);
+  drawText("CURRENT STEP", 960, 488, 19, TEXT);
+  if (step) {
+    const int total = static_cast<int>(playback.result.steps.size());
+    drawText(TextFormat("STEP %d / %d", playback.stepIndex + 1, total), 960,
+             518, 16, ACCENT);
+
+    std::string description = step->description;
+    const std::string totalMarker = " Total distance";
+    const std::size_t totalPos = description.find(totalMarker);
+    int y = 546;
+    if (totalPos != std::string::npos) {
+      const std::string pathLine = description.substr(0, totalPos);
+      const std::string distanceLine = description.substr(totalPos + 1);
+      drawWrappedText(pathLine, 960, y, 278, 15, 20, TEXT);
+      y += 3;
+      drawWrappedText(distanceLine, 960, y, 278, 15, 20, ACCENT);
+    } else {
+      drawWrappedText(description, 960, y, 278, 15, 20, TEXT);
+    }
+  } else {
+    drawText("No algorithm steps yet.", 960, 520, 16, TEXT);
+    drawText("Choose a source and target,", 960, 546, 16, MUTED);
+    drawText("then press RUN.", 960, 571, 16, MUTED);
+  }
 }
 
 void drawHelpPopup() {
-    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
-    DrawRectangleRounded(HELP_PANEL, 0.035f, 10, PANEL_BG);
-    drawText("KEYBOARD & MOUSE HELP", 450, 163, 22, TEXT);
-    DrawCircleV({845, 170}, 15.0f, BUTTON_BG);
-    drawText("X", 840, 162, 17, TEXT);
-    DrawLine(445, 200, 835, 200, DIVIDER);
-    const char* controls[] = {
-        "LEFT CLICK empty canvas   - Add a vertex",
-        "LEFT CLICK + DRAG vertex  - Move a vertex",
-        "RIGHT CLICK two vertices  - Create an edge",
-        "S + LEFT CLICK vertex     - Set source",
-        "T + LEFT CLICK vertex     - Set target",
-        "D / DELETE                - Delete selected item",
-        "G                         - Toggle directed mode",
-        "C                         - Clear the graph",
-        "SPACE                     - Play / pause steps",
-        "LEFT / RIGHT ARROW        - Previous / next step",
-        "RUN / PLAY / PREV / NEXT / RESET - Playback",
-        "SPEED                     - Change playback speed"
-    };
-    int y = 218;
-    for (const char* line : controls) {
-        drawText(line, 450, y, 15, TEXT);
-        y += 27;
-    }
-    drawText("Click the ? button or X to close this window.", 450, 535, 15, MUTED);
+  DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
+  DrawRectangleRounded(HELP_PANEL, 0.035f, 10, PANEL_BG);
+  drawText("KEYBOARD & MOUSE HELP", 450, 163, 22, TEXT);
+  DrawCircleV({845, 170}, 15.0f, BUTTON_BG);
+  drawText("X", 840, 162, 17, TEXT);
+  DrawLine(445, 200, 835, 200, DIVIDER);
+  const char *controls[] = {
+      "LEFT CLICK empty canvas   - Add a vertex",
+      "LEFT CLICK + DRAG vertex  - Move a vertex",
+      "RIGHT CLICK two vertices  - Create an edge",
+      "S + LEFT CLICK vertex     - Set source",
+      "T + LEFT CLICK vertex     - Set target",
+      "D / DELETE                - Delete selected item",
+      "G                         - Toggle directed mode",
+      "C                         - Clear the graph",
+      "SPACE                     - Play / pause steps",
+      "LEFT / RIGHT ARROW        - Previous / next step",
+      "RUN / PLAY / PREV / NEXT / RESET - Playback",
+      "SPEED                     - Change playback speed"};
+  int y = 218;
+  for (const char *line : controls) {
+    drawText(line, 450, y, 15, TEXT);
+    y += 27;
+  }
+  drawText("Click the ? button or X to close this window.", 450, 535, 15,
+           MUTED);
 }
 
-void drawToolbar(const GraphApp& graph, const PlaybackState& playback) {
-    DrawRectangle(0, 0, 1280, 108, TOOLBAR);
-    drawText("DIJKSTRA VISUALIZER", 22, 17, 23, TEXT);
-    drawText("SHORTEST PATH LAB", 24, 39, 11, MUTED);
+void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
+  DrawRectangle(0, 0, 1280, 108, TOOLBAR);
+  drawText("DIJKSTRA VISUALIZER", 22, 17, 23, TEXT);
+  drawText("SHORTEST PATH LAB", 24, 39, 11, MUTED);
 
-    // The help control is in its own top-right position, clear of the title.
-    DrawCircleV({1246, 28}, 16.0f, BUTTON_BG);
-    DrawCircleLines(1246, 28, 16.0f, Color{105, 133, 166, 255});
-    drawText("?", 1240, 15, 23, TEXT);
+  // The help control is in its own top-right position, clear of the title.
+  DrawCircleV({1246, 28}, 16.0f, BUTTON_BG);
+  DrawCircleLines(1246, 28, 16.0f, Color{105, 133, 166, 255});
+  drawText("?", 1240, 15, 23, TEXT);
 
-    // Graph-editing actions are grouped on the left.
-    drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED", graph.directedMode);
-    drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
-    drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
+  // Graph-editing actions are grouped on the left.
+  drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED",
+             graph.directedMode);
+  drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
+  drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
 
-    // Space between graph actions and playback controls is intentionally
-    // reserved for a future LOAD FILE action.
-    const std::string speed = playback.speedLevel == 0 ? "SPEED 0.5x" :
-                              playback.speedLevel == 1 ? "SPEED 1x" : "SPEED 2x";
-    drawButton({650, 58, 85, 42}, speed.c_str());
-    drawButton({745, 58, 70, 42}, "RUN", false, true);
-    drawButton({825, 58, 70, 42}, playback.isPlaying ? "PAUSE" : "PLAY", playback.isPlaying);
-    drawButton({905, 58, 65, 42}, "PREV");
-    drawButton({980, 58, 65, 42}, "NEXT");
-    drawButton({1055, 58, 70, 42}, "RESET");
+  // Space between graph actions and playback controls is intentionally
+  // reserved for a future LOAD FILE action.
+  const std::string speed = playback.speedLevel == 0   ? "SPEED 0.5x"
+                            : playback.speedLevel == 1 ? "SPEED 1x"
+                                                       : "SPEED 2x";
+  drawButton({650, 58, 85, 42}, speed.c_str());
+  drawButton({745, 58, 70, 42}, "RUN", false, true);
+  drawButton({825, 58, 70, 42}, playback.isPlaying ? "PAUSE" : "PLAY",
+             playback.isPlaying);
+  drawButton({905, 58, 65, 42}, "PREV");
+  drawButton({980, 58, 65, 42}, "NEXT");
+  drawButton({1055, 58, 70, 42}, "RESET");
 }
-}
+} // namespace
 
 void initializeRenderer() {
-    interfaceFont = GetFontDefault();
-    customInterfaceFontLoaded = false;
-    if (FileExists(UI_FONT_PATH)) {
-        interfaceFont = LoadFontEx(UI_FONT_PATH, UI_FONT_BASE_SIZE, nullptr, 0);
-        customInterfaceFontLoaded = true;
-    }
+  interfaceFont = GetFontDefault();
+  customInterfaceFontLoaded = false;
+  if (FileExists(UI_FONT_PATH)) {
+    interfaceFont = LoadFontEx(UI_FONT_PATH, UI_FONT_BASE_SIZE, nullptr, 0);
+    customInterfaceFontLoaded = true;
+  }
 }
 
 void shutdownRenderer() {
-    if (customInterfaceFontLoaded) UnloadFont(interfaceFont);
-    customInterfaceFontLoaded = false;
+  if (customInterfaceFontLoaded)
+    UnloadFont(interfaceFont);
+  customInterfaceFontLoaded = false;
 }
 
-void drawInterface(const GraphApp& graph, const EditorState& editor,
-                   const PlaybackState& playback) {
-    ClearBackground(BG);
-    drawToolbar(graph, playback);
-    DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
-    DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
-    const AlgorithmStep* step = currentStep(playback);
-    const std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
-    graph.drawGraph(edgeColors);
-    drawAlgorithmOverlay(graph, step);
-    drawSelection(graph, editor);
-    drawInformationPanel(graph, playback);
+void drawInterface(const GraphApp &graph, const EditorState &editor,
+                   const PlaybackState &playback) {
+  ClearBackground(BG);
+  drawToolbar(graph, playback);
+  DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
+  DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
+  const AlgorithmStep *step = currentStep(playback);
+  const std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
+  graph.drawGraph(edgeColors);
+  drawAlgorithmOverlay(graph, step);
+  drawSelection(graph, editor);
+  drawInformationPanel(graph, playback);
 
-    DrawRectangleRounded({20, 674, 1240, 28}, 0.18f, 8, PANEL_ALT);
-    std::string status = editor.statusMessage;
-    if (!playback.result.error.empty() && !playback.result.valid)
-        status = playback.result.error;
-    else if (playback.hasResult && !playback.result.pathFound)
-        status = playback.result.error;
-    drawText(status.c_str(), 32, 680, 16, TEXT);
+  DrawRectangleRounded({20, 674, 1240, 28}, 0.18f, 8, PANEL_ALT);
+  std::string status = editor.statusMessage;
+  if (!playback.result.error.empty() && !playback.result.valid)
+    status = playback.result.error;
+  else if (playback.hasResult && !playback.result.pathFound)
+    status = playback.result.error;
+  drawText(status.c_str(), 32, 680, 16, TEXT);
 
-    if (editor.showHelp) drawHelpPopup();
-    if (editor.enteringWeight) {
-        DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
-        DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
-        drawText("ENTER EDGE WEIGHT", 470, 295, 23, TEXT);
-        DrawRectangleRounded({470, 335, 340, 42}, 0.08f, 8, PANEL_ALT);
-        const std::string shown = editor.weightInput.empty() ? "_" : editor.weightInput;
-        drawText(shown.c_str(), 485, 344, 23, TEXT);
-        drawText("Enter = confirm     Esc = cancel", 470, 395, 16, MUTED);
-    }
+  if (editor.showHelp)
+    drawHelpPopup();
+  if (editor.enteringWeight) {
+    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
+    DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
+    drawText("ENTER EDGE WEIGHT", 470, 295, 23, TEXT);
+    DrawRectangleRounded({470, 335, 340, 42}, 0.08f, 8, PANEL_ALT);
+    const std::string shown =
+        editor.weightInput.empty() ? "_" : editor.weightInput;
+    drawText(shown.c_str(), 485, 344, 23, TEXT);
+    drawText("Enter = confirm     Esc = cancel", 470, 395, 16, MUTED);
+  }
 }
