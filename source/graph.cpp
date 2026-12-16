@@ -190,30 +190,72 @@ bool GraphApp::loadSampleGraph(int sampleIndex) {
     clearGraph(); return false;
 }
 
-bool GraphApp::generateRandomGraph(int vertexCount, int edgeCount) {
-    if(vertexCount<2 || vertexCount>MAX_VERTICES ||
-       edgeCount<vertexCount-1 || edgeCount>MAX_EDGES) return false;
-    const bool directed=directedMode;
-    clearGraph(); directedMode=directed;
-    constexpr float cx=470,cy=390,rx=350,ry=205,kPi=3.14159265358979323846f;
-    for(int i=0;i<vertexCount;++i) {
-        const float angle=-kPi/2+2*kPi*static_cast<float>(i)/vertexCount;
-        addNode({cx+rx*std::cos(angle),cy+ry*std::sin(angle)});
-    }
+bool GraphApp::generateRandomGraph() {
     std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<int> weight(1,20),vertex(0,vertexCount-1);
-    for(int i=0;i<vertexCount-1;++i) addEdge(i,i+1,weight(rng));
-    int created=vertexCount-1,attempts=0;
-    while(created<edgeCount && attempts++<edgeCount*30) {
-        int from=vertex(rng),to=vertex(rng);
-        if(from==to) continue;
-        const std::size_t before=edges.size();
-        if(addEdge(from,to,weight(rng)) && edges.size()>before) ++created;
-    }
-    if(created!=edgeCount) { clearGraph(); directedMode=directed; return false; }
-    startNode=0; targetNode=vertexCount-1; return true;
-}
+    std::uniform_int_distribution<int> countDistribution(5, MAX_VERTICES);
+    const int vertexCount = countDistribution(rng);
+    std::uniform_int_distribution<int> modeDistribution(0, 1);
+    const bool directed = modeDistribution(rng) == 1;
+    const int maximumEdges = std::min(
+        MAX_EDGES, directed ? vertexCount * (vertexCount - 1)
+                            : vertexCount * (vertexCount - 1) / 2);
+    std::uniform_int_distribution<int> edgeCountDistribution(vertexCount - 1, maximumEdges);
+    const int edgeCount = edgeCountDistribution(rng);
 
+    clearGraph();
+    directedMode = directed;
+
+    // Scatter vertices randomly across the canvas, reducing overlaps where possible.
+    std::uniform_real_distribution<float> xDistribution(65.0f, 875.0f);
+    std::uniform_real_distribution<float> yDistribution(165.0f, 615.0f);
+    constexpr float minimumSpacing = 58.0f;
+    for (int i = 0; i < vertexCount; ++i) {
+        Vector2 position{};
+        bool placed = false;
+        for (int attempt = 0; attempt < 2500 && !placed; ++attempt) {
+            position = {xDistribution(rng), yDistribution(rng)};
+            placed = true;
+            for (const Node& existing : nodes) {
+                const float dx = position.x - existing.pos.x;
+                const float dy = position.y - existing.pos.y;
+                if (dx * dx + dy * dy < minimumSpacing * minimumSpacing) {
+                    placed = false;
+                    break;
+                }
+            }
+        }
+        if (!placed) position = {xDistribution(rng), yDistribution(rng)};
+        addNode(position);
+    }
+
+    std::vector<int> order(vertexCount);
+    for (int i = 0; i < vertexCount; ++i) order[i] = i;
+    std::shuffle(order.begin(), order.end(), rng);
+
+    // A randomized path guarantees that the random source can reach its target.
+    startNode = order.front();
+    targetNode = order.back();
+    std::uniform_int_distribution<int> weightDistribution(1, 20);
+    for (int i = 0; i < vertexCount - 1; ++i)
+        addEdge(order[i], order[i + 1], weightDistribution(rng));
+
+    std::uniform_int_distribution<int> vertexDistribution(0, vertexCount - 1);
+    int attempts = 0;
+    while (static_cast<int>(edges.size()) < edgeCount &&
+           attempts++ < edgeCount * 100) {
+        const int from = vertexDistribution(rng);
+        const int to = vertexDistribution(rng);
+        if (from == to) continue;
+        addEdge(from, to, weightDistribution(rng));
+    }
+
+    if (static_cast<int>(edges.size()) != edgeCount) {
+        clearGraph();
+        directedMode = directed;
+        return false;
+    }
+    return true;
+}
 void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
     for (std::size_t edgeIndex = 0; edgeIndex < edges.size(); ++edgeIndex) {
         const Edge& edge = edges[edgeIndex];
