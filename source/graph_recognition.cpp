@@ -100,8 +100,12 @@ void detectArrowheadsOnEdge(const cv::Mat& gray,
     // A genuine edge arrowhead must have its filled triangular body clear of
     // both node outlines. This prevents one nearby arrow from making several
     // incident edges appear bidirectional.
-    const float endpointClearanceA = radiusA + 18.0f;
-    const float endpointClearanceB = length - radiusB - 18.0f;
+    // Keep a generous exclusion zone around each vertex. Small filled
+    // decorations or arrow-like fragments near the node boundary are not
+    // reliable evidence of direction; real arrowheads on the shaft are
+    // expected farther away from the circle.
+    const float endpointClearanceA = radiusA + 30.0f;
+    const float endpointClearanceB = length - radiusB - 30.0f;
     for (float headCenter : headCenters) {
         if (headCenter <= endpointClearanceA ||
             headCenter >= endpointClearanceB)
