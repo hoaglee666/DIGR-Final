@@ -2,7 +2,8 @@
 #include "ui_layout.h"
 
 #include <cmath>
-#include <string>\n#include <stdexcept>
+#include <string>
+#include <stdexcept>
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
