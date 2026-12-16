@@ -1,0 +1,37 @@
+#ifndef GRAPH_RECOGNITION_H
+#define GRAPH_RECOGNITION_H
+
+#include "raylib.h"
+
+#include <opencv2/core.hpp>
+
+#include <string>
+#include <vector>
+
+// Coordinates and radius are measured in the original image's pixel space.
+struct VertexCandidate {
+    Vector2 center{};
+    float radius = 0.0f;
+};
+
+struct VertexDetectionSettings {
+    int blurKernel = 5;
+    int minimumCenterDistance = 36;
+    int minimumRadius = 10;
+    int maximumRadius = 60;
+    double houghHighThreshold = 120.0;
+    double houghAccumulatorThreshold = 28.0;
+};
+
+// Loads an image, converts it to grayscale, reduces noise, and improves
+// local contrast. The result is suitable for the first recognition steps.
+bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
+                          std::string& error);
+
+// Finds circular vertex candidates in a preprocessed grayscale image.
+// This function only returns suggestions; it never modifies the graph.
+std::vector<VertexCandidate> detectVertexCandidates(
+    const cv::Mat& grayscale,
+    const VertexDetectionSettings& settings = {});
+
+#endif
