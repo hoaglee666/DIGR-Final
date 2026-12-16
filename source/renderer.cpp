@@ -439,8 +439,9 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
       DrawCircleV({(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f}, 5.0f, Color{255, 220, 150, 255});
       const char* direction = candidate.bidirectional ? "<->" :
           candidate.directed ? (candidate.reversed ? "<-" : "->") : "--";
-      DrawText(TextFormat("%d %s w:%d", static_cast<int>(i + 1),
-                          direction, candidate.weight),
+      const char* weightMark = candidate.weightConfidence >= 0.45f ? "" : "?";
+      DrawText(TextFormat("%d %s w:%d%s", static_cast<int>(i + 1),
+                          direction, candidate.weight, weightMark),
                static_cast<int>((a.x + b.x) * 0.5f + 8),
                static_cast<int>((a.y + b.y) * 0.5f - 16), 14,
                Color{255, 220, 150, 255});
