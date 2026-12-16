@@ -754,7 +754,8 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
         setEditorStatus(editor, error);
       } else {
         VertexDetectionSettings settings;
-        settings.minimumCenterDistance = 38;
+        settings.minimumCenterDistance = 60;
+        settings.houghAccumulatorThreshold = 32.0;
         settings.minimumRadius = 10;
         settings.maximumRadius = 60;
         editor.vertexCandidates = detectVertexCandidates(processed, settings);
