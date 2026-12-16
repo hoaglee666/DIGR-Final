@@ -147,6 +147,29 @@ validated before replacing the current graph, so an invalid file does not
 erase the graph currently on the canvas. Generated files inside `output/` and
 local build artifacts are excluded by `.gitignore`.
 
+### Running tests individually on Linux
+
+The test runners can be used without configuring the CMake build:
+
+```bash
+bash run_dijkstra_tests.sh
+bash run_image_reference_tests.sh
+```
+
+Both scripts compile their test executable and run it. They require the Raylib
+development library and its Linux dependencies to be installed.
+
+### Running tests through CMake
+
+For a CMake build, configure with the compatibility setting needed by the
+bundled Raylib 5.0 source:
+
+```bash
+cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTING=ON
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
 ## Importing a graph reference image
 
 Use **IMAGE** in the top toolbar to load a PNG or JPG file. You can choose a

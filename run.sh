@@ -3,8 +3,10 @@
 g++ -std=c++17 \
     source/main.cpp \
     source/graph.cpp \
+    source/graph_io.cpp \
     source/editor.cpp \
     source/renderer.cpp \
+    source/image_reference.cpp \
     source/dijkstra.cpp \
     source/playback.cpp \
     source/graph_io.cpp \
