@@ -17,13 +17,14 @@ int main() {
 
     while (!WindowShouldClose()) {
         const bool modalWasOpen =
-            editor.showHelp || editor.editingEdgeWeight || editor.editingNodeLabel || editor.enteringWeight;
+            editor.showHelp || editor.editingEdgeWeight || editor.editingNodeLabel ||
+            editor.enteringWeight;
         updateEditor(graph, editor);
 
         // Do not let playback keyboard shortcuts consume input intended for
         // a modal editor dialog, including the frame in which it closes.
         const bool modalIsOpen =
-            editor.showHelp || editor.editingEdgeWeight || editor.enteringWeight;
+            editor.showHelp || editor.editingEdgeWeight || editor.editingNodeLabel || editor.enteringWeight;
         if (!modalWasOpen && !modalIsOpen)
             updatePlayback(graph, playback);
 
