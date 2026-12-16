@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "graph_io.h"
+#include "graph_recognition.h"
 #include "ui_layout.h"
 
 #include <cmath>
@@ -229,6 +230,60 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   if (editor.statusTime > 0.0f)
     editor.statusTime -= dt;
   const Vector2 mouse = getLogicalMousePosition();
+
+  if (editor.reviewingVertexCandidates) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.reviewingVertexCandidates = false;
+      editor.vertexCandidates.clear();
+      setEditorStatus(editor, "Vertex detection review cancelled; graph unchanged.");
+      return;
+    }
+    if (IsKeyPressed(KEY_ENTER)) {
+      if (editor.vertexCandidates.empty()) {
+        setEditorStatus(editor, "No vertex candidates to import.");
+        return;
+      }
+      graph.clearGraph();
+      int imported = 0;
+      for (const VertexCandidate& candidate : editor.vertexCandidates) {
+        const Vector2 position = imagePixelToCanvasPosition(
+            editor.imageReference, CANVAS, candidate.center);
+        if (graph.addNode(position)) ++imported;
+      }
+      editor.reviewingVertexCandidates = false;
+      editor.vertexCandidates.clear();
+      editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
+      editor.draggingNode = -1;
+      editor.showEdgeEditor = false;
+      setEditorStatus(editor, "Imported " + std::to_string(imported) +
+          " detected vertices. Add edges and edit labels as needed.");
+      return;
+    }
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+      int nearest = -1;
+      float nearestDistance = 22.0f;
+      for (int i = 0; i < static_cast<int>(editor.vertexCandidates.size()); ++i) {
+        const Vector2 position = imagePixelToCanvasPosition(
+            editor.imageReference, CANVAS, editor.vertexCandidates[i].center);
+        const float dx = mouse.x - position.x;
+        const float dy = mouse.y - position.y;
+        const float distance = std::sqrt(dx * dx + dy * dy);
+        if (distance < nearestDistance) { nearestDistance = distance; nearest = i; }
+      }
+      if (nearest >= 0) {
+        editor.vertexCandidates.erase(editor.vertexCandidates.begin() + nearest);
+        setEditorStatus(editor, "False detection removed.");
+      } else {
+        Vector2 pixel{};
+        if (editor.vertexCandidates.size() < MAX_VERTICES &&
+            canvasToImagePixelPosition(editor.imageReference, CANVAS, mouse, pixel)) {
+          editor.vertexCandidates.push_back({pixel, 24.0f});
+          setEditorStatus(editor, "Manual vertex candidate added.");
+        }
+      }
+    }
+    return;
+  }
 
   if (editor.showSampleMenu) {
     const Rectangle menuBounds = {300, 145, 680, 465};
@@ -597,6 +652,30 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
         editor.edgeWeightInput =
             std::to_string(graph.edges[editor.selectedEdge].weight);
         return;
+      }
+    }
+    return;
+  }
+
+  // V runs automatic circular-vertex detection on the loaded reference image.
+  if (IsKeyPressed(KEY_V)) {
+    if (!editor.imageReference.loaded) {
+      setEditorStatus(editor, "Import a reference image before detecting vertices.");
+    } else {
+      cv::Mat processed;
+      std::string error;
+      if (!preprocessGraphImage(editor.imageReference.path, processed, error)) {
+        setEditorStatus(editor, error);
+      } else {
+        VertexDetectionSettings settings;
+        settings.minimumCenterDistance = 38;
+        settings.minimumRadius = 10;
+        settings.maximumRadius = 60;
+        editor.vertexCandidates = detectVertexCandidates(processed, settings);
+        if (editor.vertexCandidates.size() > MAX_VERTICES)
+          editor.vertexCandidates.resize(MAX_VERTICES);
+        editor.reviewingVertexCandidates = true;
+        setEditorStatus(editor, "Review candidates: click a circle to remove it, or click the image to add one.");
       }
     }
     return;
