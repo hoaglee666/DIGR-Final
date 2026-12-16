@@ -95,7 +95,17 @@ void detectArrowheadsOnEdge(const cv::Mat& gray,
             headCenters.push_back(weightedPosition / totalWeight);
     }
 
+    // The vertex ring itself, and arrowheads belonging to other edges
+    // that enter the same node, can create a wide profile near an endpoint.
+    // A genuine edge arrowhead must have its filled triangular body clear of
+    // both node outlines. This prevents one nearby arrow from making several
+    // incident edges appear bidirectional.
+    const float endpointClearanceA = radiusA + 18.0f;
+    const float endpointClearanceB = length - radiusB - 18.0f;
     for (float headCenter : headCenters) {
+        if (headCenter <= endpointClearanceA ||
+            headCenter >= endpointClearanceB)
+            continue;
         if (headCenter < length * 0.5f) arrowAtA = true;
         else arrowAtB = true;
     }
