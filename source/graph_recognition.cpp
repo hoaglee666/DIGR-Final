@@ -370,6 +370,55 @@ bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
     return true;
 }
 
+void sortVertexCandidatesReadingOrder(std::vector<VertexCandidate>& vertices) {
+    if (vertices.size() < 2) return;
+
+    // Estimate a row tolerance from the detected circle sizes. This absorbs
+    // small Hough-center errors without merging clearly separate graph rows.
+    std::vector<float> radii;
+    radii.reserve(vertices.size());
+    for (const VertexCandidate& vertex : vertices)
+        if (vertex.radius > 0.0f) radii.push_back(vertex.radius);
+    float typicalRadius = 18.0f;
+    if (!radii.empty()) {
+        std::sort(radii.begin(), radii.end());
+        typicalRadius = radii[radii.size() / 2];
+    }
+    const float rowTolerance = std::max(14.0f, typicalRadius * 0.9f);
+
+    std::stable_sort(vertices.begin(), vertices.end(),
+        [](const VertexCandidate& a, const VertexCandidate& b) {
+            if (a.center.y != b.center.y) return a.center.y < b.center.y;
+            return a.center.x < b.center.x;
+        });
+
+    std::vector<std::vector<VertexCandidate>> rows;
+    std::vector<float> rowCenters;
+    for (const VertexCandidate& vertex : vertices) {
+        if (rows.empty() ||
+            std::abs(vertex.center.y - rowCenters.back()) > rowTolerance) {
+            rows.push_back({vertex});
+            rowCenters.push_back(vertex.center.y);
+        } else {
+            auto& row = rows.back();
+            row.push_back(vertex);
+            float totalY = 0.0f;
+            for (const VertexCandidate& member : row)
+                totalY += member.center.y;
+            rowCenters.back() = totalY / static_cast<float>(row.size());
+        }
+    }
+
+    vertices.clear();
+    for (auto& row : rows) {
+        std::stable_sort(row.begin(), row.end(),
+            [](const VertexCandidate& a, const VertexCandidate& b) {
+                return a.center.x < b.center.x;
+            });
+        vertices.insert(vertices.end(), row.begin(), row.end());
+    }
+}
+
 std::vector<VertexCandidate> detectVertexCandidates(
     const cv::Mat& grayscale, const VertexDetectionSettings& settings) {
     std::vector<VertexCandidate> candidates;
@@ -398,6 +447,7 @@ std::vector<VertexCandidate> detectVertexCandidates(
     candidates.reserve(circles.size());
     for (const cv::Vec3f& circle : circles)
         candidates.push_back({{circle[0], circle[1]}, circle[2]});
+    sortVertexCandidatesReadingOrder(candidates);
     return candidates;
 }
 

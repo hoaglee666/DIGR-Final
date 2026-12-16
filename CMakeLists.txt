@@ -30,6 +30,15 @@ if(PkgConfig_FOUND)
     pkg_check_modules(TESSERACT QUIET IMPORTED_TARGET tesseract)
 endif()
 
+if(TESSERACT_FOUND)
+    message(STATUS "Tesseract OCR found: printed edge-weight recognition enabled")
+else()
+    message(WARNING
+        "Tesseract OCR development files were not found. "
+        "Printed edge weights will default to 1. "
+        "On Ubuntu install libtesseract-dev and tesseract-ocr, then reconfigure.")
+endif()
+
 # Application source files
 add_executable(dijkstra
     source/main.cpp
