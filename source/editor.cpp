@@ -156,6 +156,37 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     editor.statusTime -= dt;
   const Vector2 mouse = getLogicalMousePosition();
 
+  // The vertex-label dialog is modal and accepts a short custom label.
+  if (editor.editingNodeLabel) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.editingNodeLabel = false;
+      editor.nodeLabelInput.clear();
+      setEditorStatus(editor, "Vertex rename cancelled.");
+      return;
+    }
+    if (IsKeyPressed(KEY_ENTER)) {
+      if (editor.selectedNode >= 0 &&
+          graph.renameNode(editor.selectedNode, editor.nodeLabelInput)) {
+        setEditorStatus(editor, "Vertex renamed successfully.");
+        editor.editingNodeLabel = false;
+        editor.nodeLabelInput.clear();
+      } else {
+        setEditorStatus(editor, "Label must be unique, non-empty, and at most 12 characters.");
+      }
+      return;
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && !editor.nodeLabelInput.empty())
+      editor.nodeLabelInput.pop_back();
+    int character = GetCharPressed();
+    while (character > 0) {
+      if (character >= 32 && character <= 126 &&
+          editor.nodeLabelInput.size() < 12)
+        editor.nodeLabelInput.push_back(static_cast<char>(character));
+      character = GetCharPressed();
+    }
+    return;
+  }
+
   // The edit-weight dialog is modal: consume all input here so the graph
   // and toolbar cannot receive clicks while it is open.
   if (editor.editingEdgeWeight) {
@@ -308,6 +339,19 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     editor.draggingNode = -1;
     setEditorStatus(editor, "Weighted detour sample loaded. Select Run when "
                             "the algorithm controls are available.");
+    return;
+  }
+
+  // F2 renames the currently selected vertex.
+  if (IsKeyPressed(KEY_F2)) {
+    if (editor.selectedNode >= 0 &&
+        editor.selectedNode < static_cast<int>(graph.nodes.size())) {
+      editor.editingNodeLabel = true;
+      editor.nodeLabelInput = graph.nodes[editor.selectedNode].label;
+      setEditorStatus(editor, "Enter a unique vertex label (maximum 12 characters).");
+    } else {
+      setEditorStatus(editor, "Select a vertex before pressing F2.");
+    }
     return;
   }
 
