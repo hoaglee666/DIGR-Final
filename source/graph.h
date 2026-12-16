@@ -13,6 +13,7 @@ struct Node {
     int id;
     std::string label;
     Vector2 pos;
+    Color color = {0, 0, 0, 0};
 };
 
 struct Edge {
