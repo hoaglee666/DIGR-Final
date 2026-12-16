@@ -283,13 +283,19 @@ detection. Press **Enter** to import the remaining suggestions, or **Esc** to
 cancel. Detected directions and readable weights are applied to imported edges.
 
 Edge recognition first uses Canny edge detection and the probabilistic Hough
-line transform for straight segments. A second pass uses a distance transform
-to compare quadratic Bezier paths against the detected edge pixels. This
-supports common arch-like curves in either direction while rejecting curves
-that do not provide enough continuous coverage between a vertex pair. Straight and curved detections share the same candidate format, so imported
+line transform for straight segments. A full-path support check then verifies
+that a proposed straight connection has enough continuous edge evidence
+between both vertex boundaries; short unrelated segments are rejected. A
+second pass uses a distance transform to compare quadratic Bezier paths against
+the detected edge pixels. This supports common arch-like curves in either
+direction while requiring stronger coverage to reduce accidental connections.
+Straight and curved detections share the same candidate format, so imported
 graph edges retain the application's normal graph representation. Filled
-arrowheads are detected by checking for a widening triangular shape near each
-vertex. If Tesseract is available, the importer also attempts to read printed
-numeric weight labels along each edge. Uncertain or unavailable OCR results
-keep the safe default weight of 1.
+arrowheads are detected by checking for a widening triangular shape along the
+visible edge while ignoring marks too close to vertex outlines. If Tesseract is
+available, the importer reads a small image patch around the middle of each
+edge rather than OCRing the entire edge corridor. This reduces confusion with
+vertex labels and arrowheads. Only numeric results with adequate OCR confidence
+are accepted; uncertain or unavailable readings keep the safe default weight
+of 1.
 
