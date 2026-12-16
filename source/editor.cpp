@@ -12,6 +12,9 @@ constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
 constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
 constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_CLOSE_BUTTON = {830.0f, 155.0f, 30.0f, 30.0f};
+constexpr Rectangle EDGE_DIRECTION_BUTTON = {640.0f, 535.0f, 240.0f, 34.0f};
+constexpr Rectangle EDGE_WEIGHT_BUTTON = {640.0f, 580.0f, 112.0f, 34.0f};
+constexpr Rectangle EDGE_EDITOR_CLOSE = {855.0f, 490.0f, 28.0f, 28.0f};
 
 bool insideCanvas(Vector2 point) {
     return CheckCollisionPointRec(point, CANVAS);
@@ -158,7 +161,7 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
             return;
         }
     }
-    if (editor.showHelp) return;
+    if (editor.showHelp) return;\n\n    if (editor.showEdgeEditor && editor.selectedEdge >= 0 &&\n        editor.selectedEdge < static_cast<int>(graph.edges.size())) {\n        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {\n            if (CheckCollisionPointRec(mouse, EDGE_EDITOR_CLOSE)) {\n                editor.showEdgeEditor = false;\n                return;\n            }\n            if (CheckCollisionPointRec(mouse, EDGE_DIRECTION_BUTTON)) {\n                graph.edges[editor.selectedEdge].directed = !graph.edges[editor.selectedEdge].directed;\n                setEditorStatus(editor, graph.edges[editor.selectedEdge].directed ?\n                    "Selected edge is now directed." : "Selected edge is now undirected.");\n                return;\n            }\n            if (CheckCollisionPointRec(mouse, EDGE_WEIGHT_BUTTON)) {\n                editor.editingEdgeWeight = true;\n                editor.edgeWeightInput = std::to_string(graph.edges[editor.selectedEdge].weight);\n                return;\n            }\n            if (!CheckCollisionPointRec(mouse, {620, 480, 280, 170})) {\n                editor.showEdgeEditor = false;\n            } else {\n                return;\n            }\n        }\n    }
 
     // Toolbar controls.
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
