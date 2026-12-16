@@ -121,9 +121,9 @@ void testDetectsArrowheadDirection() {
     cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
     cv::line(image, {78, 120}, {282, 120}, cv::Scalar(0), 3, cv::LINE_AA);
-    // Open V arrowhead whose tip is at the right-hand vertex.
-    cv::line(image, {282, 120}, {260, 108}, cv::Scalar(0), 3, cv::LINE_AA);
-    cv::line(image, {282, 120}, {260, 132}, cv::Scalar(0), 3, cv::LINE_AA);
+    // Filled triangular arrowhead whose tip is at the right-hand vertex.
+    const std::vector<cv::Point> arrow = {{282, 120}, {252, 102}, {252, 138}};
+    cv::fillConvexPoly(image, arrow, cv::Scalar(0), cv::LINE_AA);
 
     const auto edges = detectEdgeCandidates(image, horizontalVertices());
     expect(edges.size() == 1, "arrowed connection should remain one edge");
