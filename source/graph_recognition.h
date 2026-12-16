@@ -34,6 +34,14 @@ struct EdgeCandidate {
     int u = -1;
     int v = -1;
     float confidence = 0.0f;
+    // Arrowhead metadata. reversed means the arrow points from v to u.
+    bool directed = false;
+    bool reversed = false;
+    bool bidirectional = false;
+    float directionConfidence = 0.0f;
+    // Weight OCR metadata. Unreadable labels retain the safe default of 1.
+    int weight = 1;
+    float weightConfidence = 0.0f;
 };
 
 // Finds circular vertex candidates in a preprocessed grayscale image.
