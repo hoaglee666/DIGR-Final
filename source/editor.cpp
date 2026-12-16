@@ -207,8 +207,6 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
         return;
     }
 
-    const Vector2 mouse = getLogicalMousePosition();
-
     // Help popup is modal. The visible X closes it, and clicking outside
     // the panel dismisses it as well.
     if (editor.showHelp) {
