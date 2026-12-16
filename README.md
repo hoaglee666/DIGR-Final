@@ -82,9 +82,9 @@ run
 .\build\Debug\dijkstra.exe
 ```
 
-## Run the Dijkstra engine tests
+## Run the automated tests
 
-The tests check the algorithm without opening the graphical application.
+The automated tests check the Dijkstra engine and image-reference coordinate mapping without opening the graphical application.
 
 ### Using CMake
 
