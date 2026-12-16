@@ -1,15 +1,16 @@
 #include "playback.h"
+#include "ui_layout.h"
 
 #include <sstream>
 #include <string>
 
 namespace {
-constexpr Rectangle SPEED_BUTTON = {805.0f, 20.0f, 71.0f, 48.0f};
-constexpr Rectangle RUN_BUTTON = {881.0f, 20.0f, 71.0f, 48.0f};
-constexpr Rectangle PLAY_BUTTON = {957.0f, 20.0f, 71.0f, 48.0f};
-constexpr Rectangle PREVIOUS_BUTTON = {1033.0f, 20.0f, 71.0f, 48.0f};
-constexpr Rectangle NEXT_BUTTON = {1109.0f, 20.0f, 71.0f, 48.0f};
-constexpr Rectangle RESET_BUTTON = {1185.0f, 20.0f, 71.0f, 48.0f};
+constexpr Rectangle SPEED_BUTTON = {650.0f, 58.0f, 85.0f, 42.0f};
+constexpr Rectangle RUN_BUTTON = {745.0f, 58.0f, 70.0f, 42.0f};
+constexpr Rectangle PLAY_BUTTON = {825.0f, 58.0f, 70.0f, 42.0f};
+constexpr Rectangle PREVIOUS_BUTTON = {905.0f, 58.0f, 65.0f, 42.0f};
+constexpr Rectangle NEXT_BUTTON = {980.0f, 58.0f, 65.0f, 42.0f};
+constexpr Rectangle RESET_BUTTON = {1055.0f, 58.0f, 70.0f, 42.0f};
 
 std::string makeGraphSignature(const GraphApp& graph) {
     std::ostringstream out;
@@ -50,7 +51,7 @@ void updatePlayback(const GraphApp& graph, PlaybackState& playback) {
         playback.elapsed = 0.0f;
     }
 
-    const Vector2 mouse = GetMousePosition();
+    const Vector2 mouse = getLogicalMousePosition();
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         if (CheckCollisionPointRec(mouse, RUN_BUTTON)) {
             playback.result = runDijkstra(graph);
