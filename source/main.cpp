@@ -17,7 +17,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         const bool modalWasOpen =
-            editor.showHelp || editor.editingEdgeWeight || editor.enteringWeight;
+            editor.showHelp || editor.editingEdgeWeight || editor.editingNodeLabel || editor.enteringWeight;
         updateEditor(graph, editor);
 
         // Do not let playback keyboard shortcuts consume input intended for
