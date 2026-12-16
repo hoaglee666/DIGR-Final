@@ -49,7 +49,6 @@ bool hasFilledArrowheadAtVertex(const cv::Mat& gray,
          distance += std::max(2.0f, radius / 16.0f)) {
         const cv::Point2f sampleCenter = center + towardOther * distance;
         int width = 0;
-        bool inDarkRun = false;
         int currentRun = 0;
         for (int offset = -halfSpan; offset <= halfSpan; ++offset) {
             const cv::Point2f p = sampleCenter + normal * static_cast<float>(offset);
@@ -59,14 +58,11 @@ bool hasFilledArrowheadAtVertex(const cv::Mat& gray,
                               gray.at<unsigned char>(y, x) < 125;
             if (dark) {
                 ++currentRun;
-                inDarkRun = true;
                 width = std::max(width, currentRun);
             } else {
                 currentRun = 0;
-                inDarkRun = false;
             }
         }
-        (void)inDarkRun;
         if (distance <= firstDistance + radius * 0.18f)
             shaftWidth = std::max(shaftWidth, width);
         maximumWidth = std::max(maximumWidth, width);
@@ -91,7 +87,7 @@ bool readPrintedWeight(const cv::Mat& gray,
     const float trimA = radiusA + 5.0f;
     const float trimB = radiusB + 5.0f;
     const int stripWidth = cvFloor(length - trimA - trimB);
-    const int stripHeight = std::max(36, cvRound(std::max(radiusA, radiusB) * 1.15f));
+    const int stripHeight = std::max(48, cvRound(std::max(radiusA, radiusB) * 1.35f));
     if (stripWidth < 20) return false;
 
     cv::Mat strip(stripHeight, stripWidth, CV_8UC1, cv::Scalar(255));
@@ -112,6 +108,10 @@ bool readPrintedWeight(const cv::Mat& gray,
     cv::GaussianBlur(strip, enhanced, cv::Size(3, 3), 0.0);
     cv::threshold(enhanced, enhanced, 0, 255,
                   cv::THRESH_BINARY | cv::THRESH_OTSU);
+    // Tesseract can handle either polarity, but explicitly enabling inversion
+    // helps with the common white digits inside dark circular weight badges.
+    cv::bitwise_not(enhanced, enhanced);
+    
 
     tesseract::TessBaseAPI ocr;
     if (ocr.Init(nullptr, "eng", tesseract::OEM_LSTM_ONLY) != 0) return false;
@@ -362,9 +362,7 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
         }
     }
 
-    // Enrich each topological connection with arrowhead direction.
-    // An open V is accepted: its two arms converge near a vertex and extend
-    // backwards on opposite sides of the edge axis.
+    // Enrich each topological connection with direction and optional OCR weight.
     for (EdgeCandidate& candidate : candidates) {
         const cv::Point2f a(vertices[candidate.u].center.x,
                             vertices[candidate.u].center.y);
