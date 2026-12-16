@@ -117,6 +117,22 @@ void testDetectsBroadCurvedEdge() {
            "a broad arc should be detected as one edge candidate");
 }
 
+void testDetectsArrowheadDirection() {
+    cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
+    drawNodes(image);
+    cv::line(image, {78, 120}, {282, 120}, cv::Scalar(0), 3, cv::LINE_AA);
+    // Open V arrowhead whose tip is at the right-hand vertex.
+    cv::line(image, {282, 120}, {260, 108}, cv::Scalar(0), 3, cv::LINE_AA);
+    cv::line(image, {282, 120}, {260, 132}, cv::Scalar(0), 3, cv::LINE_AA);
+
+    const auto edges = detectEdgeCandidates(image, horizontalVertices());
+    expect(edges.size() == 1, "arrowed connection should remain one edge");
+    if (!edges.empty()) {
+        expect(edges[0].directed, "an arrowhead should mark the edge as directed");
+        expect(!edges[0].reversed, "right-pointing arrow should point from u to v");
+    }
+}
+
 void testDoesNotInventEdgeWithoutConnection() {
     cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
@@ -155,6 +171,7 @@ int main() {
     testDetectsCurvedEdgeAboveAxis();
     testDetectsCurvedEdgeBelowAxis();
     testDetectsBroadCurvedEdge();
+    testDetectsArrowheadDirection();
     testDoesNotInventEdgeWithoutConnection();
     testRejectsUnrelatedCurve();
     testRejectsInvalidInput();
