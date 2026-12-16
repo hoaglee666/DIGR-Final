@@ -28,12 +28,13 @@ bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
 // The endpoints are trimmed to avoid mistaking the vertex outlines for edges.
 float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
                  const cv::Point2f& control, const cv::Point2f& end,
-                 int sampleCount) {
+                 float firstT, float lastT, int sampleCount) {
     int supported = 0;
     int currentRun = 0;
     int longestRun = 0;
     for (int i = 0; i <= sampleCount; ++i) {
-        const float t = static_cast<float>(i) / sampleCount;
+        const float fraction = static_cast<float>(i) / sampleCount;
+        const float t = firstT + (lastT - firstT) * fraction;
         const float oneMinusT = 1.0f - t;
         const cv::Point2f point =
             start * (oneMinusT * oneMinusT) +
@@ -44,7 +45,7 @@ float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
         const int y = cvRound(point.y);
         if (x >= 0 && x < distanceToEdge.cols &&
             y >= 0 && y < distanceToEdge.rows &&
-            distanceToEdge.at<float>(y, x) <= 4.5f) {
+            distanceToEdge.at<float>(y, x) <= 5.0f) {
             ++supported;
             ++currentRun;
             longestRun = std::max(longestRun, currentRun);
@@ -200,20 +201,34 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
             const float gap = endDistance - startDistance;
             if (gap < 30.0f) continue;
 
-            const cv::Point2f start = a + axis * startDistance;
-            const cv::Point2f end = a + axis * endDistance;
-            const cv::Point2f midpoint = (start + end) * 0.5f;
-            const int sampleCount = std::max(40, static_cast<int>(gap / 3.0f));
-            const float maximumBend = std::min(90.0f, gap * 0.45f);
+            // Fit the curve from the vertex centers, then skip the portions
+            // hidden by the vertex circles using Bezier parameters. Trimming
+            // points along the straight chord fails for broad arcs because
+            // their tangent can already be far from that chord near a vertex.
+            const float firstT = std::clamp(
+                (vertices[u].radius + 3.0f) / length, 0.04f, 0.35f);
+            const float lastT = 1.0f - std::clamp(
+                (vertices[v].radius + 3.0f) / length, 0.04f, 0.35f);
+            if (lastT <= firstT + 0.1f) continue;
+
+            const cv::Point2f midpoint = (a + b) * 0.5f;
+            const int sampleCount = std::max(60, static_cast<int>(length / 2.5f));
+            // A quadratic Bezier's midpoint reaches half the control-point
+            // offset. Permit large offsets so broad, near-semicircular arcs
+            // are considered, but cap the search to the image dimensions.
+            const float maximumBend = std::min(
+                std::min(length * 0.90f, static_cast<float>(std::max(gray.cols, gray.rows)) * 0.90f),
+                length * 0.90f);
+            const float bendStep = std::max(5.0f, maximumBend / 36.0f);
             float bestScore = 0.0f;
 
-            // The control point is offset from the straight axis. Quadratic
-            // curves cover common arch-like and bowed graph connections.
-            for (float bend = 12.0f; bend <= maximumBend; bend += 6.0f) {
+            // Search both sides of the chord, from subtle bows to broad arcs.
+            for (float bend = 8.0f; bend <= maximumBend; bend += bendStep) {
                 for (float sign : {-1.0f, 1.0f}) {
                     const cv::Point2f control = midpoint + normal * (bend * sign);
                     bestScore = std::max(bestScore,
-                        scoreCurve(distanceToEdge, start, control, end, sampleCount));
+                        scoreCurve(distanceToEdge, a, control, b,
+                                   firstT, lastT, sampleCount));
                 }
             }
 
