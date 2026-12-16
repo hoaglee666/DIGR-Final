@@ -192,8 +192,12 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
       else if (CheckCollisionPointRec(mouse, {380, 325, 520, 42})) sample = 1;
       else if (CheckCollisionPointRec(mouse, {380, 375, 520, 42})) sample = 2;
       else if (CheckCollisionPointRec(mouse, {380, 435, 520, 42})) {
-        if (graph.generateRandomGraph(8, 12)) {
-          setEditorStatus(editor, "Random graph generated: 8 vertices, 12 edges.");
+        if (graph.generateRandomGraph()) {
+          setEditorStatus(editor,
+              "Random graph generated: " +
+              std::to_string(graph.nodes.size()) + " vertices, " +
+              std::to_string(graph.edges.size()) + " edges (" +
+              (graph.directedMode ? "directed)." : "undirected)."));
           editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
           editor.draggingNode = -1; editor.showEdgeEditor = false;
         } else setEditorStatus(editor, "Could not generate the random graph.");
