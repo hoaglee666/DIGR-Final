@@ -42,7 +42,7 @@ std::vector<VertexCandidate> detectVertexCandidates(
     const cv::Mat& grayscale,
     const VertexDetectionSettings& settings = {});
 
-// Detects straight and gently-to-moderately curved connections between pairs
+// Detects straight and broad curved connections between pairs
 // of known vertices. u/v are indices into the supplied vertex list.
 // Results are suggestions only; the graph is never modified.
 std::vector<EdgeCandidate> detectEdgeCandidates(
