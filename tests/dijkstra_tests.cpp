@@ -1,5 +1,8 @@
 #include "dijkstra.h"
+#include "graph_io.h"
 
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
