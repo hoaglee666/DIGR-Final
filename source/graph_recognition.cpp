@@ -4,6 +4,63 @@
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <cmath>
+
+namespace {
+bool toGrayscale(const cv::Mat& input, cv::Mat& gray) {
+    if (input.empty()) return false;
+    if (input.channels() == 1) gray = input;
+    else if (input.channels() == 3)
+        cv::cvtColor(input, gray, cv::COLOR_BGR2GRAY);
+    else if (input.channels() == 4)
+        cv::cvtColor(input, gray, cv::COLOR_BGRA2GRAY);
+    else return false;
+    return true;
+}
+
+bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
+    return std::any_of(edges.begin(), edges.end(), [u, v](const EdgeCandidate& edge) {
+        return (edge.u == u && edge.v == v) || (edge.u == v && edge.v == u);
+    });
+}
+
+// Scores a quadratic Bezier path against the distance-to-edge image.
+// The endpoints are trimmed to avoid mistaking the vertex outlines for edges.
+float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
+                 const cv::Point2f& control, const cv::Point2f& end,
+                 int sampleCount) {
+    int supported = 0;
+    int currentRun = 0;
+    int longestRun = 0;
+    for (int i = 0; i <= sampleCount; ++i) {
+        const float t = static_cast<float>(i) / sampleCount;
+        const float oneMinusT = 1.0f - t;
+        const cv::Point2f point =
+            start * (oneMinusT * oneMinusT) +
+            control * (2.0f * oneMinusT * t) +
+            end * (t * t);
+
+        const int x = cvRound(point.x);
+        const int y = cvRound(point.y);
+        if (x >= 0 && x < distanceToEdge.cols &&
+            y >= 0 && y < distanceToEdge.rows &&
+            distanceToEdge.at<float>(y, x) <= 4.5f) {
+            ++supported;
+            ++currentRun;
+            longestRun = std::max(longestRun, currentRun);
+        } else {
+            currentRun = 0;
+        }
+    }
+
+    const float coverage = static_cast<float>(supported) / (sampleCount + 1);
+    const float continuity = static_cast<float>(longestRun) / (sampleCount + 1);
+    // Coverage alone can be fooled by unrelated marks. Requiring one
+    // reasonably long uninterrupted run rejects scattered edge fragments.
+    if (coverage < 0.58f || continuity < 0.30f) return 0.0f;
+    return std::min(1.0f, 0.7f * coverage + 0.3f * continuity);
+}
+}
 
 bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
                           std::string& error) {
@@ -20,11 +77,8 @@ bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
 
     cv::Mat gray;
     cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
-
-    // A small odd kernel removes compression noise while preserving node edges.
     cv::GaussianBlur(gray, gray, cv::Size(5, 5), 1.2);
 
-    // CLAHE improves contrast in both bright and dark parts of a photograph.
     const cv::Ptr<cv::CLAHE> contrast = cv::createCLAHE(2.0, cv::Size(8, 8));
     contrast->apply(gray, grayscale);
 
@@ -35,7 +89,7 @@ bool preprocessGraphImage(const std::string& imagePath, cv::Mat& grayscale,
 std::vector<VertexCandidate> detectVertexCandidates(
     const cv::Mat& grayscale, const VertexDetectionSettings& settings) {
     std::vector<VertexCandidate> candidates;
-    if (grayscale.empty() || settings.minimumRadius <= 0 ||
+    if (settings.minimumRadius <= 0 ||
         settings.maximumRadius < settings.minimumRadius ||
         settings.minimumCenterDistance <= 0 ||
         settings.houghHighThreshold <= 0.0 ||
@@ -43,15 +97,7 @@ std::vector<VertexCandidate> detectVertexCandidates(
         return candidates;
 
     cv::Mat gray;
-    if (grayscale.channels() == 1) {
-        gray = grayscale;
-    } else if (grayscale.channels() == 3) {
-        cv::cvtColor(grayscale, gray, cv::COLOR_BGR2GRAY);
-    } else if (grayscale.channels() == 4) {
-        cv::cvtColor(grayscale, gray, cv::COLOR_BGRA2GRAY);
-    } else {
-        return candidates;
-    }
+    if (!toGrayscale(grayscale, gray)) return candidates;
 
     int blurKernel = std::max(1, settings.blurKernel);
     if (blurKernel % 2 == 0) ++blurKernel;
@@ -66,12 +112,8 @@ std::vector<VertexCandidate> detectVertexCandidates(
                      settings.minimumRadius, settings.maximumRadius);
 
     candidates.reserve(circles.size());
-    for (const cv::Vec3f& circle : circles) {
-        candidates.push_back({
-            {circle[0], circle[1]},
-            circle[2]
-        });
-    }
+    for (const cv::Vec3f& circle : circles)
+        candidates.push_back({{circle[0], circle[1]}, circle[2]});
     return candidates;
 }
 
@@ -79,32 +121,20 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
     const cv::Mat& grayscale,
     const std::vector<VertexCandidate>& vertices) {
     std::vector<EdgeCandidate> candidates;
-    if (grayscale.empty() || vertices.size() < 2)
-        return candidates;
+    if (grayscale.empty() || vertices.size() < 2) return candidates;
 
     cv::Mat gray;
-    if (grayscale.channels() == 1) {
-        gray = grayscale;
-    } else if (grayscale.channels() == 3) {
-        cv::cvtColor(grayscale, gray, cv::COLOR_BGR2GRAY);
-    } else if (grayscale.channels() == 4) {
-        cv::cvtColor(grayscale, gray, cv::COLOR_BGRA2GRAY);
-    } else {
-        return candidates;
-    }
+    if (!toGrayscale(grayscale, gray)) return candidates;
 
-    // Hough line detection works on edges rather than requiring a perfectly
-    // dark line. CLAHE-preprocessed input helps with photographed diagrams.
     cv::Mat edges;
     cv::Canny(gray, edges, 45.0, 135.0);
+
+    // First pass: preserve the existing probabilistic-Hough straight detector.
     std::vector<cv::Vec4i> lines;
     const int minimumLineLength = std::max(12, std::min(gray.cols, gray.rows) / 35);
     cv::HoughLinesP(edges, lines, 1.0, CV_PI / 180.0, 18,
                     minimumLineLength, 12.0);
 
-    // Test every vertex pair against detected segments. A segment must be
-    // close to the centre-to-centre axis and cover a useful part of the gap
-    // between the two vertex circles.
     for (int u = 0; u < static_cast<int>(vertices.size()); ++u) {
         for (int v = u + 1; v < static_cast<int>(vertices.size()); ++v) {
             const cv::Point2f a(vertices[u].center.x, vertices[u].center.y);
@@ -125,28 +155,72 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
                 const cv::Point2f q(static_cast<float>(line[2]),
                                     static_cast<float>(line[3]));
                 const cv::Point2f midpoint = (p + q) * 0.5f;
-                const float perpendicular = std::abs((midpoint - a).dot(normal));
-                if (perpendicular > 7.0f) continue;
+                if (std::abs((midpoint - a).dot(normal)) > 7.0f) continue;
 
                 const cv::Point2f segment = q - p;
                 const float segmentLength = std::sqrt(segment.dot(segment));
                 if (segmentLength < 1.0f) continue;
-                const float alignment = std::abs(segment.dot(axis) / segmentLength);
-                if (alignment < 0.94f) continue;
+                if (std::abs(segment.dot(axis) / segmentLength) < 0.94f) continue;
 
                 float t1 = (p - a).dot(axis);
                 float t2 = (q - a).dot(axis);
                 if (t1 > t2) std::swap(t1, t2);
                 const float overlap = std::max(0.0f,
                     std::min(t2, end) - std::max(t1, start));
-                const float coverage = overlap / (end - start);
-                bestCoverage = std::max(bestCoverage, coverage);
+                bestCoverage = std::max(bestCoverage, overlap / (end - start));
             }
 
-            if (bestCoverage >= 0.35f) {
+            if (bestCoverage >= 0.35f)
                 candidates.push_back({u, v, std::min(1.0f, bestCoverage)});
-            }
         }
     }
+
+    // Second pass: fit quadratic Bezier paths to the edge map. A distance
+    // transform makes the score tolerant of anti-aliasing and small gaps.
+    // Straight connections found above are kept as-is and are not duplicated.
+    cv::Mat inverseEdges;
+    cv::bitwise_not(edges, inverseEdges);
+    cv::Mat distanceToEdge;
+    cv::distanceTransform(inverseEdges, distanceToEdge, cv::DIST_L2, 3);
+
+    for (int u = 0; u < static_cast<int>(vertices.size()); ++u) {
+        for (int v = u + 1; v < static_cast<int>(vertices.size()); ++v) {
+            if (hasEdge(candidates, u, v)) continue;
+
+            const cv::Point2f a(vertices[u].center.x, vertices[u].center.y);
+            const cv::Point2f b(vertices[v].center.x, vertices[v].center.y);
+            const cv::Point2f delta = b - a;
+            const float length = std::sqrt(delta.dot(delta));
+            if (length < 1.0f) continue;
+
+            const cv::Point2f axis = delta * (1.0f / length);
+            const cv::Point2f normal(-axis.y, axis.x);
+            const float startDistance = std::max(5.0f, vertices[u].radius + 3.0f);
+            const float endDistance = length - std::max(5.0f, vertices[v].radius + 3.0f);
+            const float gap = endDistance - startDistance;
+            if (gap < 30.0f) continue;
+
+            const cv::Point2f start = a + axis * startDistance;
+            const cv::Point2f end = a + axis * endDistance;
+            const cv::Point2f midpoint = (start + end) * 0.5f;
+            const int sampleCount = std::max(40, static_cast<int>(gap / 3.0f));
+            const float maximumBend = std::min(90.0f, gap * 0.45f);
+            float bestScore = 0.0f;
+
+            // The control point is offset from the straight axis. Quadratic
+            // curves cover common arch-like and bowed graph connections.
+            for (float bend = 12.0f; bend <= maximumBend; bend += 6.0f) {
+                for (float sign : {-1.0f, 1.0f}) {
+                    const cv::Point2f control = midpoint + normal * (bend * sign);
+                    bestScore = std::max(bestScore,
+                        scoreCurve(distanceToEdge, start, control, end, sampleCount));
+                }
+            }
+
+            if (bestScore > 0.0f)
+                candidates.push_back({u, v, bestScore});
+        }
+    }
+
     return candidates;
 }
