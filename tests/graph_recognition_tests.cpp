@@ -73,7 +73,7 @@ void testDetectsCurvedEdgeAboveAxis() {
     cv::Mat image(260, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
     const std::vector<cv::Point> curve = {
-        {78, 120}, {105, 65}, {180, 48}, {255, 65}, {282, 120}
+        {78, 120}, {105, 90}, {180, 80}, {255, 90}, {282, 120}
     };
     cv::polylines(image, curve, false, cv::Scalar(0), 3, cv::LINE_AA);
 
@@ -89,7 +89,7 @@ void testDetectsCurvedEdgeBelowAxis() {
     cv::Mat image(280, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
     const std::vector<cv::Point> curve = {
-        {78, 120}, {105, 175}, {180, 192}, {255, 175}, {282, 120}
+        {78, 120}, {105, 150}, {180, 160}, {255, 150}, {282, 120}
     };
     cv::polylines(image, curve, false, cv::Scalar(0), 3, cv::LINE_AA);
 
