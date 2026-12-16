@@ -231,6 +231,45 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     editor.statusTime -= dt;
   const Vector2 mouse = getLogicalMousePosition();
 
+  if (editor.reviewingEdgeCandidates) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.reviewingEdgeCandidates = false;
+      editor.edgeCandidates.clear();
+      setEditorStatus(editor, "Edge detection review cancelled; graph unchanged.");
+      return;
+    }
+    if (IsKeyPressed(KEY_ENTER)) {
+      int imported = 0;
+      for (const EdgeCandidate& candidate : editor.edgeCandidates) {
+        if (graph.addEdge(candidate.u, candidate.v, 1)) ++imported;
+      }
+      editor.reviewingEdgeCandidates = false;
+      editor.edgeCandidates.clear();
+      setEditorStatus(editor, "Imported " + std::to_string(imported) +
+          " detected edges with default weight 1. Review direction and weights.");
+      return;
+    }
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+      int nearest = -1;
+      float nearestDistance = 10.0f;
+      for (int i = 0; i < static_cast<int>(editor.edgeCandidates.size()); ++i) {
+        const EdgeCandidate& candidate = editor.edgeCandidates[i];
+        const Vector2 a = graph.nodes[candidate.u].pos;
+        const Vector2 b = graph.nodes[candidate.v].pos;
+        const float distance = distanceToSegment(mouse, a, b);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = i;
+        }
+      }
+      if (nearest >= 0) {
+        editor.edgeCandidates.erase(editor.edgeCandidates.begin() + nearest);
+        setEditorStatus(editor, "False edge detection removed.");
+      }
+    }
+    return;
+  }
+
   if (editor.reviewingVertexCandidates) {
     if (IsKeyPressed(KEY_ESCAPE)) {
       editor.reviewingVertexCandidates = false;
@@ -652,6 +691,36 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
         editor.edgeWeightInput =
             std::to_string(graph.edges[editor.selectedEdge].weight);
         return;
+      }
+    }
+    return;
+  }
+
+  // E detects lines between the vertices already imported into the graph.
+  if (IsKeyPressed(KEY_E)) {
+    if (!editor.imageReference.loaded || graph.nodes.size() < 2) {
+      setEditorStatus(editor, "Load a reference image and import at least two vertices first.");
+    } else {
+      cv::Mat processed;
+      std::string error;
+      if (!preprocessGraphImage(editor.imageReference.path, processed, error)) {
+        setEditorStatus(editor, error);
+      } else {
+        std::vector<VertexCandidate> vertices;
+        vertices.reserve(graph.nodes.size());
+        for (const Node& node : graph.nodes) {
+          Vector2 pixel{};
+          if (canvasToImagePixelPosition(editor.imageReference, CANVAS,
+                                         node.pos, pixel))
+            vertices.push_back({pixel, 20.0f});
+        }
+        if (vertices.size() != graph.nodes.size()) {
+          setEditorStatus(editor, "Could not map every graph vertex onto the reference image.");
+        } else {
+          editor.edgeCandidates = detectEdgeCandidates(processed, vertices);
+          editor.reviewingEdgeCandidates = true;
+          setEditorStatus(editor, "Review orange edge suggestions: click a line to remove it, Enter imports, Esc cancels.");
+        }
       }
     }
     return;
