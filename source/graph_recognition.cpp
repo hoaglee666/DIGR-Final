@@ -31,23 +31,29 @@ bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
 
 // Scores a quadratic Bezier path against the distance-to-edge image.
 // The endpoints are trimmed to avoid mistaking the vertex outlines for edges.
-bool hasFilledArrowheadAtVertex(const cv::Mat& gray,
-                                  const cv::Point2f& center,
-                                  const cv::Point2f& towardOther,
-                                  float radius) {
-    const cv::Point2f normal(-towardOther.y, towardOther.x);
-    const float firstDistance = radius + 3.0f;
-    const float lastDistance = radius + std::max(12.0f, radius * 0.88f);
-    int maximumWidth = 0;
-    int shaftWidth = 0;
+void detectArrowheadsOnEdge(const cv::Mat& gray,
+                            const cv::Point2f& a,
+                            const cv::Point2f& b,
+                            float radiusA, float radiusB,
+                            bool& arrowAtA, bool& arrowAtB) {
+    const cv::Point2f delta = b - a;
+    const float length = cv::norm(delta);
+    if (length < radiusA + radiusB + 25.0f) return;
+    const cv::Point2f axis = delta * (1.0f / length);
+    const cv::Point2f normal(-axis.y, axis.x);
+    const float firstDistance = radiusA + 7.0f;
+    const float lastDistance = length - radiusB - 7.0f;
+    const int halfSpan = std::max(10, cvRound(std::min(radiusA, radiusB) * 0.82f));
+    const int headWidthThreshold = std::max(
+        11, cvRound(std::min(radiusA, radiusB) * 0.34f));
+    const float step = 2.0f;
 
-    // A filled arrowhead widens substantially behind its tip, unlike the
-    // nearly constant-width edge shaft. Measure dark pixels perpendicular
-    // to the edge axis at several distances outside the target vertex.
-    const int halfSpan = std::max(8, cvRound(radius * 0.72f));
-    for (float distance = firstDistance; distance <= lastDistance;
-         distance += std::max(2.0f, radius / 16.0f)) {
-        const cv::Point2f sampleCenter = center + towardOther * distance;
+    // Scan the full visible edge, not just the area beside the vertex.
+    // Many diagram styles place arrowheads partway along a long edge.
+    std::vector<float> positions;
+    std::vector<int> widths;
+    for (float distance = firstDistance; distance <= lastDistance; distance += step) {
+        const cv::Point2f sampleCenter = a + axis * distance;
         int width = 0;
         int currentRun = 0;
         for (int offset = -halfSpan; offset <= halfSpan; ++offset) {
@@ -63,15 +69,36 @@ bool hasFilledArrowheadAtVertex(const cv::Mat& gray,
                 currentRun = 0;
             }
         }
-        if (distance <= firstDistance + radius * 0.18f)
-            shaftWidth = std::max(shaftWidth, width);
-        maximumWidth = std::max(maximumWidth, width);
+        positions.push_back(distance);
+        widths.push_back(width);
     }
 
-    const int minimumHeadWidth = std::max(10, cvRound(radius * 0.34f));
-    const int minimumExpansion = std::max(7, shaftWidth * 2);
-    return maximumWidth >= minimumHeadWidth &&
-           maximumWidth >= minimumExpansion;
+    // Group consecutive wide cross-sections into arrowhead regions. The
+    // narrow edge shaft is ignored; a filled triangular head is much wider.
+    std::vector<float> headCenters;
+    std::size_t i = 0;
+    while (i < widths.size()) {
+        if (widths[i] < headWidthThreshold) {
+            ++i;
+            continue;
+        }
+        const std::size_t begin = i;
+        float weightedPosition = 0.0f;
+        float totalWeight = 0.0f;
+        while (i < widths.size() && widths[i] >= headWidthThreshold) {
+            const float weight = static_cast<float>(widths[i] - headWidthThreshold + 1);
+            weightedPosition += positions[i] * weight;
+            totalWeight += weight;
+            ++i;
+        }
+        if (i - begin >= 2 && totalWeight > 0.0f)
+            headCenters.push_back(weightedPosition / totalWeight);
+    }
+
+    for (float headCenter : headCenters) {
+        if (headCenter < length * 0.5f) arrowAtA = true;
+        else arrowAtB = true;
+    }
 }
 
 #ifdef DIGR_HAS_TESSERACT
@@ -371,11 +398,12 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
         const cv::Point2f delta = b - a;
         const float length = cv::norm(delta);
         if (length < 1.0f) continue;
-        const cv::Point2f axis = delta * (1.0f / length);
-        const bool arrowAtU = hasFilledArrowheadAtVertex(
-            gray, a, axis, vertices[candidate.u].radius);
-        const bool arrowAtV = hasFilledArrowheadAtVertex(
-            gray, b, axis * -1.0f, vertices[candidate.v].radius);
+        bool arrowAtU = false;
+        bool arrowAtV = false;
+        detectArrowheadsOnEdge(gray, a, b,
+                               vertices[candidate.u].radius,
+                               vertices[candidate.v].radius,
+                               arrowAtU, arrowAtV);
         candidate.directed = arrowAtU || arrowAtV;
         candidate.reversed = arrowAtU && !arrowAtV;
         candidate.bidirectional = arrowAtU && arrowAtV;
