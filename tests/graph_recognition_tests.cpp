@@ -122,7 +122,9 @@ void testDetectsArrowheadDirection() {
     drawNodes(image);
     cv::line(image, {78, 120}, {282, 120}, cv::Scalar(0), 3, cv::LINE_AA);
     // Filled triangular arrowhead whose tip is at the right-hand vertex.
-    const std::vector<cv::Point> arrow = {{282, 120}, {252, 102}, {252, 138}};
+    // Place the triangle noticeably before the target vertex, as in many
+    // digital graph diagrams rather than directly against the node circle.
+    const std::vector<cv::Point> arrow = {{255, 120}, {225, 102}, {225, 138}};
     cv::fillConvexPoly(image, arrow, cv::Scalar(0), cv::LINE_AA);
 
     const auto edges = detectEdgeCandidates(image, horizontalVertices());
