@@ -252,6 +252,85 @@ void testInvalidGraphFileDoesNotReplaceGraph() {
     std::remove(path.c_str());
 }
 
+
+void testAdjacencyMatrixImport() {
+    const std::string path = "dijkstra_matrix_import_test.txt";
+    {
+        std::ofstream output(path);
+        output << "MATRIX 3 UNDIRECTED\\n"
+               << "0 4 0\\n"
+               << "4 0 2\\n"
+               << "0 2 0\\n";
+    }
+    GraphApp graph;
+    std::string error;
+    const bool loaded = loadGraphFromFile(graph, path, error);
+    expect(loaded, "matrix import: loads a valid undirected matrix", error);
+    if (loaded) {
+        expect(!graph.directedMode && graph.nodes.size() == 3 &&
+                   graph.edges.size() == 2,
+               "matrix import: creates vertices and nonzero edges",
+               "Expected three vertices and two undirected edges.");
+        expect(graph.edges[0].weight == 4 && graph.edges[1].weight == 2,
+               "matrix import: preserves edge weights",
+               "Imported edge weights did not match the matrix.");
+        expect(graph.nodes[0].label == "1" && graph.nodes[2].label == "3",
+               "matrix import: assigns numeric vertex labels",
+               "Expected labels 1 through 3.");
+    }
+    std::remove(path.c_str());
+}
+
+void testEdgeListImport() {
+    const std::string path = "dijkstra_edge_list_import_test.txt";
+    {
+        std::ofstream output(path);
+        output << "EDGE_LIST 4 3 DIRECTED\\n"
+               << "1 2 0\\n"
+               << "2 3 5\\n"
+               << "3 4 7\\n";
+    }
+    GraphApp graph;
+    std::string error;
+    const bool loaded = loadGraphFromFile(graph, path, error);
+    expect(loaded, "edge list import: loads a directed edge list", error);
+    if (loaded) {
+        expect(graph.directedMode && graph.nodes.size() == 4 &&
+                   graph.edges.size() == 3,
+               "edge list import: creates expected graph structure",
+               "Expected four vertices and three directed edges.");
+        expect(graph.edges[0].weight == 0 && graph.edges[1].weight == 5,
+               "edge list import: supports zero and positive weights",
+               "Expected edge weights 0 and 5.");
+        expect(graph.edges[0].u == 0 && graph.edges[0].v == 1,
+               "edge list import: converts 1-based endpoints",
+               "Expected input edge 1 2 to become indices 0 and 1.");
+    }
+    std::remove(path.c_str());
+}
+
+void testInvalidMatrixImportDoesNotReplaceGraph() {
+    const std::string path = "dijkstra_invalid_matrix_test.txt";
+    {
+        std::ofstream output(path);
+        output << "MATRIX 2 UNDIRECTED\\n"
+               << "0 4\\n"
+               << "2 0\\n";
+    }
+    GraphApp graph;
+    graph.addNode({40.0f, 50.0f});
+    graph.renameNode(0, "Keep");
+    std::string error;
+    const bool loaded = loadGraphFromFile(graph, path, error);
+    expect(!loaded && !error.empty(),
+           "matrix import: rejects asymmetric undirected matrix",
+           "Expected the invalid matrix to be rejected.");
+    expect(graph.nodes.size() == 1 && graph.nodes[0].label == "Keep",
+           "matrix import: invalid file leaves current graph unchanged",
+           "The existing graph should not be replaced.");
+    std::remove(path.c_str());
+}
+
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
@@ -298,6 +377,9 @@ int main() {
     testCustomVertexLabels();
     testGraphFileRoundTrip();
     testInvalidGraphFileDoesNotReplaceGraph();
+    testAdjacencyMatrixImport();
+    testEdgeListImport();
+    testInvalidMatrixImportDoesNotReplaceGraph();
     testInvalidInputs();
 
     if (failures == 0) {
