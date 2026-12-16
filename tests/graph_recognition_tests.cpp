@@ -69,6 +69,18 @@ void testDetectsStraightEdge() {
     }
 }
 
+void testRejectsPartialStraightLine() {
+    cv::Mat image(240, 360, CV_8UC1, cv::Scalar(255));
+    drawNodes(image);
+    // This segment crosses the middle of the candidate corridor but does
+    // not reach either vertex. It must not be promoted to a graph edge.
+    cv::line(image, {125, 120}, {235, 120}, cv::Scalar(0), 3, cv::LINE_AA);
+
+    const auto edges = detectEdgeCandidates(image, horizontalVertices());
+    expect(edges.empty(),
+           "a partial line that does not reach both vertices must be rejected");
+}
+
 void testDetectsCurvedEdgeAboveAxis() {
     cv::Mat image(260, 360, CV_8UC1, cv::Scalar(255));
     drawNodes(image);
@@ -194,6 +206,7 @@ void testRejectsInvalidInput() {
 int main() {
     testDetectsCircularVertices();
     testDetectsStraightEdge();
+    testRejectsPartialStraightLine();
     testDetectsCurvedEdgeAboveAxis();
     testDetectsCurvedEdgeBelowAxis();
     testDetectsBroadCurvedEdge();
