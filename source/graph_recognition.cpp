@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <limits>
 
 #ifdef DIGR_HAS_TESSERACT
 #include <tesseract/baseapi.h>
@@ -116,77 +117,144 @@ void detectArrowheadsOnEdge(const cv::Mat& gray,
 }
 
 #ifdef DIGR_HAS_TESSERACT
-bool readPrintedWeight(const cv::Mat& gray,
-                       const cv::Point2f& a, const cv::Point2f& b,
-                       float radiusA, float radiusB,
-                       int& weight, float& confidence) {
-    const cv::Point2f delta = b - a;
-    const float length = cv::norm(delta);
-    if (length < radiusA + radiusB + 35.0f) return false;
-    const cv::Point2f axis = delta * (1.0f / length);
-    const cv::Point2f normal(-axis.y, axis.x);
-    const float trimA = radiusA + 5.0f;
-    const float trimB = radiusB + 5.0f;
-    const float visibleLength = length - trimA - trimB;
-    if (visibleLength < 20.0f) return false;
+struct PrintedNumber {
+    int value = 0;
+    cv::Point2f center{};
+    float confidence = 0.0f;
+};
 
-    // Weight badges are normally placed around the middle of an edge. Read
-    // only a local patch there instead of the entire edge, which may contain
-    // vertex labels, arrowheads, or other nearby numbers.
-    const int patchWidth = std::max(34, cvRound(std::min(76.0f, visibleLength * 0.42f)));
-    const int patchHeight = std::max(34, cvRound(std::max(radiusA, radiusB) * 1.55f));
-    cv::Mat strip(patchHeight, patchWidth, CV_8UC1, cv::Scalar(255));
-    const float centerDistance = (trimA + length - trimB) * 0.5f;
-    for (int y = 0; y < patchHeight; ++y) {
-        for (int x = 0; x < patchWidth; ++x) {
-            const cv::Point2f source = a + axis *
-                (centerDistance + static_cast<float>(x) - patchWidth * 0.5f) +
-                normal * (static_cast<float>(y) - patchHeight * 0.5f);
-            const int sx = cvRound(source.x);
-            const int sy = cvRound(source.y);
-            if (sx >= 0 && sx < gray.cols && sy >= 0 && sy < gray.rows)
-                strip.at<unsigned char>(y, x) = gray.at<unsigned char>(sy, sx);
-        }
+std::vector<PrintedNumber> readPrintedNumbers(
+    const cv::Mat& gray, const std::vector<VertexCandidate>& vertices) {
+    std::vector<PrintedNumber> numbers;
+    if (gray.empty()) return numbers;
+
+    // Remove every circular region before OCR. This includes the large
+    // lettered vertices and small filled/circled numeric vertex markers.
+    // A number enclosed by a circle is a vertex label, never an edge weight.
+    cv::Mat textImage = gray.clone();
+    std::vector<cv::Vec3f> circles;
+    cv::HoughCircles(gray, circles, cv::HOUGH_GRADIENT, 1.2, 12.0,
+                     110.0, 22.0, 7, 85);
+    for (const cv::Vec3f& circle : circles) {
+        cv::circle(textImage,
+                   cv::Point(cvRound(circle[0]), cvRound(circle[1])),
+                   cvRound(circle[2]) + 4, cv::Scalar(255), cv::FILLED,
+                   cv::LINE_AA);
+    }
+    // Also mask the reviewed vertex candidates in case a low-contrast or
+    // unusually styled outline was not found by the secondary circle pass.
+    for (const VertexCandidate& vertex : vertices) {
+        cv::circle(textImage,
+                   cv::Point(cvRound(vertex.center.x), cvRound(vertex.center.y)),
+                   cvRound(vertex.radius) + 5, cv::Scalar(255), cv::FILLED,
+                   cv::LINE_AA);
     }
 
-    // Upscale the local badge crop and add a white border for Tesseract.
-    cv::resize(strip, strip, cv::Size(), 4.0, 4.0, cv::INTER_CUBIC);
+    // Sparse-text mode is designed for labels scattered around a diagram.
+    // Unlike the old midpoint crop, this reads weights wherever they appear
+    // along an edge, including labels placed above, below, or beside it.
+    cv::Mat enlarged;
+    cv::resize(textImage, enlarged, cv::Size(), 2.0, 2.0, cv::INTER_CUBIC);
     cv::Mat enhanced;
-    cv::GaussianBlur(strip, enhanced, cv::Size(3, 3), 0.0);
+    cv::GaussianBlur(enlarged, enhanced, cv::Size(3, 3), 0.0);
     cv::threshold(enhanced, enhanced, 0, 255,
                   cv::THRESH_BINARY | cv::THRESH_OTSU);
-    cv::bitwise_not(enhanced, enhanced);
-    cv::copyMakeBorder(enhanced, enhanced, 24, 24, 24, 24,
-                       cv::BORDER_CONSTANT, cv::Scalar(255));
 
     tesseract::TessBaseAPI ocr;
-    if (ocr.Init(nullptr, "eng", tesseract::OEM_LSTM_ONLY) != 0) return false;
-    ocr.SetPageSegMode(tesseract::PSM_SINGLE_WORD);
+    if (ocr.Init(nullptr, "eng", tesseract::OEM_LSTM_ONLY) != 0)
+        return numbers;
+    ocr.SetPageSegMode(tesseract::PSM_SPARSE_TEXT);
     ocr.SetVariable("tessedit_char_whitelist", "0123456789");
+    ocr.SetVariable("classify_bln_numeric_mode", "1");
     ocr.SetImage(enhanced.data, enhanced.cols, enhanced.rows, 1,
                  static_cast<int>(enhanced.step));
-    char* raw = ocr.GetUTF8Text();
-    if (!raw) {
-        ocr.End();
-        return false;
+
+    tesseract::ResultIterator* iterator = ocr.GetIterator();
+    if (iterator) {
+        do {
+            char* raw = iterator->GetUTF8Text(tesseract::RIL_WORD);
+            if (!raw) continue;
+            std::string digits;
+            for (const char* p = raw; *p; ++p)
+                if (*p >= '0' && *p <= '9') digits.push_back(*p);
+            delete[] raw;
+
+            if (digits.empty()) continue;
+            const float certainty =
+                iterator->Confidence(tesseract::RIL_WORD) / 100.0f;
+            if (certainty < 0.30f) continue;
+
+            int left = 0, top = 0, right = 0, bottom = 0;
+            if (!iterator->BoundingBox(tesseract::RIL_WORD,
+                                       &left, &top, &right, &bottom))
+                continue;
+            try {
+                const long parsed = std::stol(digits);
+                if (parsed < 0 || parsed > 1000000000L) continue;
+                numbers.push_back({
+                    static_cast<int>(parsed),
+                    {0.5f * (left + right) / 2.0f,
+                     0.5f * (top + bottom) / 2.0f},
+                    std::clamp(certainty, 0.0f, 1.0f)
+                });
+            } catch (...) {
+                // Ignore malformed or overflowing OCR output.
+            }
+        } while (iterator->Next(tesseract::RIL_WORD));
     }
-
-    std::string digits;
-    for (const char* p = raw; *p; ++p)
-        if (*p >= '0' && *p <= '9') digits.push_back(*p);
-    const float certainty = ocr.MeanTextConf() / 100.0f;
-    delete[] raw;
     ocr.End();
+    return numbers;
+}
 
-    if (digits.empty() || certainty < 0.55f) return false;
-    try {
-        const long parsed = std::stol(digits);
-        if (parsed < 0 || parsed > 1000000000L) return false;
-        weight = static_cast<int>(parsed);
-        confidence = std::clamp(certainty, 0.0f, 1.0f);
-        return true;
-    } catch (...) {
-        return false;
+void assignPrintedWeights(const cv::Mat& gray,
+                          const std::vector<VertexCandidate>& vertices,
+                          std::vector<EdgeCandidate>& edges) {
+    const std::vector<PrintedNumber> numbers =
+        readPrintedNumbers(gray, vertices);
+
+    for (const PrintedNumber& number : numbers) {
+        int bestEdge = -1;
+        float bestScore = std::numeric_limits<float>::max();
+
+        for (int i = 0; i < static_cast<int>(edges.size()); ++i) {
+            const EdgeCandidate& edge = edges[i];
+            const cv::Point2f a(vertices[edge.u].center.x,
+                                vertices[edge.u].center.y);
+            const cv::Point2f b(vertices[edge.v].center.x,
+                                vertices[edge.v].center.y);
+            const cv::Point2f delta = b - a;
+            const float lengthSquared = delta.dot(delta);
+            if (lengthSquared < 1.0f) continue;
+
+            const float t = (number.center - a).dot(delta) / lengthSquared;
+            // Ignore labels at the node ends: these are more likely to be
+            // vertex annotations or arrowhead artifacts than edge weights.
+            if (t < 0.06f || t > 0.94f) continue;
+            const cv::Point2f projection = a + delta * t;
+            const float perpendicular = cv::norm(number.center - projection);
+            const float allowedOffset = std::max(
+                24.0f, std::max(vertices[edge.u].radius,
+                                vertices[edge.v].radius) * 1.35f);
+            if (perpendicular > allowedOffset) continue;
+
+            // Prefer the closest edge corridor, with a small preference for
+            // higher-confidence OCR. This also handles multiple nearby edges.
+            const float score = perpendicular - number.confidence * 2.0f;
+            if (score < bestScore) {
+                bestScore = score;
+                bestEdge = i;
+            }
+        }
+
+        if (bestEdge >= 0) {
+            EdgeCandidate& edge = edges[bestEdge];
+            // Keep the strongest reading if more than one OCR token maps to
+            // the same connection.
+            if (number.confidence > edge.weightConfidence) {
+                edge.weight = number.value;
+                edge.weightConfidence = number.confidence;
+            }
+        }
     }
 }
 #endif
@@ -330,6 +398,10 @@ std::vector<VertexCandidate> detectVertexCandidates(
     candidates.reserve(circles.size());
     for (const cv::Vec3f& circle : circles)
         candidates.push_back({{circle[0], circle[1]}, circle[2]});
+#ifdef DIGR_HAS_TESSERACT
+    assignPrintedWeights(gray, vertices, candidates);
+#endif
+
     return candidates;
 }
 
@@ -482,11 +554,6 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
         candidate.reversed = arrowAtU && !arrowAtV;
         candidate.bidirectional = arrowAtU && arrowAtV;
         candidate.directionConfidence = candidate.directed ? 0.82f : 0.0f;
-#ifdef DIGR_HAS_TESSERACT
-        readPrintedWeight(gray, a, b, vertices[candidate.u].radius,
-                          vertices[candidate.v].radius, candidate.weight,
-                          candidate.weightConfidence);
-#endif
     }
 
     return candidates;
