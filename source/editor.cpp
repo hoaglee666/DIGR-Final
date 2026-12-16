@@ -1,4 +1,5 @@
 #include "editor.h"
+#include "graph_io.h"
 #include "ui_layout.h"
 
 #include <cmath>
@@ -11,6 +12,8 @@ constexpr Rectangle CANVAS = {20.0f, 120.0f, 900.0f, 542.0f};
 constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
 constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
 constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
+constexpr Rectangle SAVE_BUTTON = {455.0f, 58.0f, 80.0f, 42.0f};
+constexpr Rectangle LOAD_BUTTON = {540.0f, 58.0f, 80.0f, 42.0f};
 constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_CLOSE_BUTTON = {909.0f, 124.0f, 32.0f, 32.0f};
 constexpr Rectangle EDGE_DIRECTION_BUTTON = {640.0f, 535.0f, 240.0f, 34.0f};
@@ -155,6 +158,48 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   if (editor.statusTime > 0.0f)
     editor.statusTime -= dt;
   const Vector2 mouse = getLogicalMousePosition();
+
+  // Saving and loading use a path-entry dialog. Relative paths are resolved
+  // from the directory where the application was launched.
+  if (editor.editingGraphFilePath) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.editingGraphFilePath = false;
+      setEditorStatus(editor, "Graph file operation cancelled.");
+      return;
+    }
+    if (IsKeyPressed(KEY_ENTER)) {
+      std::string error;
+      const bool success = editor.graphFileSaveMode
+          ? saveGraphToFile(graph, editor.graphFilePath, error)
+          : loadGraphFromFile(graph, editor.graphFilePath, error);
+      if (success) {
+        if (!editor.graphFileSaveMode) {
+          editor.selectedNode = -1;
+          editor.selectedEdge = -1;
+          editor.edgeStartNode = -1;
+          editor.draggingNode = -1;
+          editor.showEdgeEditor = false;
+        }
+        setEditorStatus(editor, editor.graphFileSaveMode
+            ? "Graph saved to " + editor.graphFilePath
+            : "Graph loaded from " + editor.graphFilePath);
+        editor.editingGraphFilePath = false;
+      } else {
+        setEditorStatus(editor, error);
+      }
+      return;
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && !editor.graphFilePath.empty())
+      editor.graphFilePath.pop_back();
+    int character = GetCharPressed();
+    while (character > 0) {
+      if (character >= 32 && character <= 126 &&
+          editor.graphFilePath.size() < 240)
+        editor.graphFilePath.push_back(static_cast<char>(character));
+      character = GetCharPressed();
+    }
+    return;
+  }
 
   // The vertex-label dialog is modal and accepts a short custom label.
   if (editor.editingNodeLabel) {
@@ -308,6 +353,22 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   // Toolbar controls.
+  if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+      CheckCollisionPointRec(mouse, SAVE_BUTTON)) {
+    editor.graphFileSaveMode = true;
+    editor.editingGraphFilePath = true;
+    setEditorStatus(editor, "Enter a path, then press Enter to save.");
+    return;
+  }
+
+  if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+      CheckCollisionPointRec(mouse, LOAD_BUTTON)) {
+    editor.graphFileSaveMode = false;
+    editor.editingGraphFilePath = true;
+    setEditorStatus(editor, "Enter a path, then press Enter to load.");
+    return;
+  }
+
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
       CheckCollisionPointRec(mouse, MODE_BUTTON)) {
     toggleGraphMode(graph);
