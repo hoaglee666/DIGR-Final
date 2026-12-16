@@ -23,6 +23,9 @@ struct EditorState {
     std::string graphFilePath = "output/my_graph.txt";
     std::string edgeWeightInput;
     std::string weightInput;
+    std::string randomVertexCountInput;
+    std::string randomEdgeCountInput;
+    int randomCountInputFocus = 0;
 
     std::string statusMessage = "Left-click empty canvas to add a vertex.";
     float statusTime = 0.0f;
