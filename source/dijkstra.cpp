@@ -75,12 +75,27 @@ bool buildAdjacencyList(
     error.clear();
 
     const int vertexCount = static_cast<int>(graph.nodes.size());
+    if (vertexCount > MAX_VERTICES) {
+        error = "Invalid graph: the vertex limit has been exceeded.";
+        return false;
+    }
+    if (graph.edges.size() > MAX_EDGES) {
+        error = "Invalid graph: the edge limit has been exceeded.";
+        return false;
+    }
     adjacency.resize(vertexCount);
 
-    for (const Edge& edge : graph.edges) {
+    for (std::size_t i = 0; i < graph.edges.size(); ++i) {
+        const Edge& edge = graph.edges[i];
         if (edge.u < 0 || edge.v < 0 ||
             edge.u >= vertexCount || edge.v >= vertexCount) {
             error = "Invalid edge: vertex index is out of range.";
+            adjacency.clear();
+            return false;
+        }
+
+        if (edge.u == edge.v) {
+            error = "Invalid edge: self-loops are not allowed.";
             adjacency.clear();
             return false;
         }
@@ -89,6 +104,27 @@ bool buildAdjacencyList(
             error = "Invalid edge: negative weights are not allowed.";
             adjacency.clear();
             return false;
+        }
+
+        if (!edge.directed && (edge.bidirectional || edge.reversed)) {
+            error = "Invalid edge: an undirected edge cannot have direction flags.";
+            adjacency.clear();
+            return false;
+        }
+
+        for (std::size_t j = 0; j < i; ++j) {
+            const Edge& previous = graph.edges[j];
+            const bool duplicate = edge.directed
+                ? previous.directed && previous.u == edge.u &&
+                      previous.v == edge.v
+                : !previous.directed &&
+                      ((previous.u == edge.u && previous.v == edge.v) ||
+                       (previous.u == edge.v && previous.v == edge.u));
+            if (duplicate) {
+                error = "Invalid graph: duplicate edges are not allowed.";
+                adjacency.clear();
+                return false;
+            }
         }
 
         if (!edge.directed || edge.bidirectional) {
