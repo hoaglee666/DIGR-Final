@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
@@ -37,8 +38,55 @@ bool sameEdge(const Edge& edge, int u, int v, bool directed) {
 
 bool GraphApp::addNode(Vector2 position) {
     if (nodes.size() >= MAX_VERTICES) return false;
+
+    // Choose the first unused default label, so deleting a vertex never
+    // causes a newly created vertex to duplicate an existing custom label.
+    std::string label;
+    for (int candidate = 0; candidate < MAX_VERTICES; ++candidate) {
+        const std::string proposed = makeNodeLabel(candidate);
+        const bool used = std::any_of(nodes.begin(), nodes.end(),
+            [&](const Node& node) { return node.label == proposed; });
+        if (!used) {
+            label = proposed;
+            break;
+        }
+    }
+    if (label.empty()) return false;
+
     const int newId = static_cast<int>(nodes.size());
-    nodes.push_back({newId, makeNodeLabel(newId), position});
+    nodes.push_back({newId, label, position});
+    return true;
+}
+
+bool GraphApp::renameNode(int nodeIndex, const std::string& newLabel) {
+    if (!isValidNodeIndex(*this, nodeIndex)) return false;
+
+    std::size_t first = 0;
+    while (first < newLabel.size() &&
+           std::isspace(static_cast<unsigned char>(newLabel[first]))) ++first;
+    std::size_t last = newLabel.size();
+    while (last > first &&
+           std::isspace(static_cast<unsigned char>(newLabel[last - 1]))) --last;
+
+    const std::string label = newLabel.substr(first, last - first);
+    if (label.empty() || label.size() > 12) return false;
+
+    const auto equalIgnoreCase = [](const std::string& left,
+                                    const std::string& right) {
+        if (left.size() != right.size()) return false;
+        for (std::size_t i = 0; i < left.size(); ++i) {
+            if (std::tolower(static_cast<unsigned char>(left[i])) !=
+                std::tolower(static_cast<unsigned char>(right[i]))) return false;
+        }
+        return true;
+    };
+
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        if (static_cast<int>(i) != nodeIndex &&
+            equalIgnoreCase(nodes[i].label, label)) return false;
+    }
+
+    nodes[nodeIndex].label = label;
     return true;
 }
 
@@ -71,7 +119,6 @@ bool GraphApp::deleteNode(int nodeIndex) {
     nodes.erase(nodes.begin() + nodeIndex);
     for (int i = 0; i < static_cast<int>(nodes.size()); ++i) {
         nodes[i].id = i;
-        nodes[i].label = makeNodeLabel(i);
     }
     for (Edge& edge : edges) {
         if (edge.u > nodeIndex) --edge.u;
