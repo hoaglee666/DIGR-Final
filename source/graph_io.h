@@ -9,8 +9,8 @@
 bool saveGraphToFile(const GraphApp& graph, const std::string& path,
                      std::string& error);
 
-// Loads into a temporary graph first. The current graph is replaced only
-// when the entire file passes validation.
+// Loads native DIGRAPH files, MATRIX imports, or EDGE_LIST imports.
+// The current graph is replaced only when the entire file passes validation.
 bool loadGraphFromFile(GraphApp& graph, const std::string& path,
                        std::string& error);
 
