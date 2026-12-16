@@ -369,7 +369,7 @@ void testBuiltInSamplesAndRandomGraph() {
                        edge.u != edge.v;
     expect(validWeights, "random graph: uses valid endpoints and positive weights",
            "Found an invalid endpoint, self-loop, or weight outside 1-20.");
-    expect(!graph.generateRandomGraph(2, 1),
+    expect(!graph.generateRandomGraph(2, 0),
            "random graph: rejects impossible edge counts",
            "A graph with two vertices requires at least one edge.");
 }
