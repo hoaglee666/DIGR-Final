@@ -30,6 +30,8 @@ struct EditorState {
     ImageReference imageReference;
     bool reviewingVertexCandidates = false;
     std::vector<VertexCandidate> vertexCandidates;
+    bool reviewingEdgeCandidates = false;
+    std::vector<EdgeCandidate> edgeCandidates;
     std::string edgeWeightInput;
     std::string weightInput;
     std::string randomVertexCountInput;
