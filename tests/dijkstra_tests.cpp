@@ -405,6 +405,43 @@ void testBuiltInSamplesAndRandomGraph() {
     expect(pathExists, "random graph: guarantees a route from source to target",
            "Dijkstra could not find a path in a generated graph.");
 }
+void testRandomGraphCustomCounts() {
+    GraphApp graph;
+    std::string error;
+
+    expect(graph.generateRandomGraph(8, 12, &error),
+           "random graph: accepts custom vertex and edge counts", error);
+    expect(graph.nodes.size() == 8 && graph.edges.size() == 12,
+           "random graph: uses both requested counts",
+           "Expected exactly 8 vertices and 12 edges.");
+    expect(graph.startNode >= 0 && graph.targetNode >= 0 &&
+               graph.startNode != graph.targetNode &&
+               runDijkstra(graph).pathFound,
+           "random graph: custom graph still has a source-to-target route",
+           "Expected valid distinct selections and a reachable target.");
+
+    expect(graph.generateRandomGraph(7, -1, &error) &&
+               graph.nodes.size() == 7 &&
+               graph.edges.size() >= 6 && graph.edges.size() <= MAX_EDGES,
+           "random graph: randomizes edge count when only vertices are specified",
+           error);
+
+    expect(graph.generateRandomGraph(-1, 10, &error) &&
+               graph.edges.size() == 10 && graph.nodes.size() >= 5 &&
+               graph.nodes.size() <= 11,
+           "random graph: randomizes vertex count when only edges are specified",
+           error);
+
+    expect(graph.generateRandomGraph(-1, -1, &error),
+           "random graph: retains default random generation", error);
+
+    expect(!graph.generateRandomGraph(1, 1, &error) && !error.empty(),
+           "random graph: rejects too few vertices", error);
+    expect(!graph.generateRandomGraph(8, 4, &error) && !error.empty(),
+           "random graph: rejects too few edges for a guaranteed route", error);
+    expect(!graph.generateRandomGraph(8, 151, &error) && !error.empty(),
+           "random graph: rejects edge counts above the limit", error);
+}
 void testInvalidInputs() {
     GraphApp emptyGraph;
     const DijkstraResult emptyResult = runDijkstra(emptyGraph);
@@ -456,6 +493,7 @@ int main() {
     testEdgeListImport();
     testInvalidMatrixImportDoesNotReplaceGraph();
     testBuiltInSamplesAndRandomGraph();
+    testRandomGraphCustomCounts();
     testInvalidInputs();
 
     if (failures == 0) {
