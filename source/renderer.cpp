@@ -248,10 +248,10 @@ void drawInformationPanel(const GraphApp &graph,
 void drawHelpPopup() {
   DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
   DrawRectangleRounded(HELP_PANEL, 0.035f, 10, PANEL_BG);
-  drawText("KEYBOARD & MOUSE HELP", 450, 163, 22, TEXT);
-  DrawCircleV({845, 170}, 15.0f, BUTTON_BG);
-  drawText("X", 840, 162, 17, TEXT);
-  DrawLine(445, 200, 835, 200, DIVIDER);
+  drawText("KEYBOARD & MOUSE HELP", 365, 132, 24, TEXT);
+  DrawCircleV({925, 140}, 16.0f, BUTTON_BG);
+  drawText("X", 920, 132, 17, TEXT);
+  DrawLine(365, 178, 915, 178, DIVIDER);
   const char *controls[] = {
       "LEFT CLICK empty canvas   - Add a vertex",
       "LEFT CLICK + DRAG vertex  - Move a vertex",
@@ -270,7 +270,7 @@ void drawHelpPopup() {
     drawText(line, 365, y, 16, TEXT);
     y += 30;
   }
-  drawText("Click the ? button or X to close this window.", 365, 578, 16,
+  drawText("Click outside this panel or press X to close.", 365, 578, 16,
            MUTED);
 }
 
