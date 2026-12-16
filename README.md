@@ -109,6 +109,7 @@ The test script requires the same raylib and Linux development libraries as the 
 After building and launching the application:
 
 - Select a source with **S + Left Click** and a target with **T + Left Click**.
+- Select a vertex and press **F2** to rename it. Labels must be unique and at most 12 characters.
 - Press **RUN** to calculate Dijkstra's steps and start playback.
 - **PLAY / PAUSE** or **Space** toggles automatic playback.
 - **PREV / Left Arrow** moves one recorded step backward.
