@@ -3,6 +3,7 @@
 #include "ui_layout.h"
 
 #include <cmath>
+#include <cstdio>
 #include <stdexcept>
 #include <string>
 
@@ -122,6 +123,27 @@ void finishWeightEntry(GraphApp &graph, EditorState &editor) {
   editor.edgeStartNode = -1;
 }
 
+bool browseForTextFile(std::string& selectedPath) {
+#if defined(__linux__)
+  const char* commands[] = {
+      "zenity --file-selection --title='Select graph text file' --file-filter='Text files | *.txt' 2>/dev/null",
+      "kdialog --getopenfilename . '*.txt' 2>/dev/null"
+  };
+  for (const char* command : commands) {
+    FILE* pipe = popen(command, "r");
+    if (!pipe) continue;
+    std::string result;
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), pipe)) result += buffer;
+    const int status = pclose(pipe);
+    while (!result.empty() && (result.back() == '\n' || result.back() == '\r'))
+      result.pop_back();
+    if (status == 0 && !result.empty()) { selectedPath = result; return true; }
+  }
+#endif
+  return false;
+}
+
 void handleWeightInput(GraphApp &graph, EditorState &editor) {
   if (IsKeyPressed(KEY_ESCAPE)) {
     editor.enteringWeight = false;
@@ -162,6 +184,18 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   // Saving and loading use a path-entry dialog. Relative paths are resolved
   // from the directory where the application was launched.
   if (editor.editingGraphFilePath) {
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, {790, 325, 100, 44}) &&
+        !editor.graphFileSaveMode) {
+      std::string selectedPath;
+      if (browseForTextFile(selectedPath)) {
+        editor.graphFilePath = selectedPath;
+        setEditorStatus(editor, "Selected file: " + selectedPath);
+      } else {
+        setEditorStatus(editor, "File picker unavailable or cancelled. You can type the path instead.");
+      }
+      return;
+    }
     if (IsKeyPressed(KEY_ESCAPE)) {
       editor.editingGraphFilePath = false;
       setEditorStatus(editor, "Graph file operation cancelled.");
