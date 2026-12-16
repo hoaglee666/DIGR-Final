@@ -421,6 +421,8 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
     drawText(shown.c_str(), 405, 335, 19, TEXT);
     drawText("Enter = confirm     Esc = cancel", 390, 390, 16, MUTED);
     drawText("Use a .txt path, for example: my_graph.txt", 390, 420, 14, MUTED);
+    if (editor.statusTime > 0.0f)
+      drawText(editor.statusMessage.c_str(), 390, 445, 13, MUTED);
   }
   if (editor.editingNodeLabel) {
     DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
