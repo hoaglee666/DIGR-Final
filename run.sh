@@ -7,6 +7,7 @@ g++ -std=c++17 \
     source/renderer.cpp \
     source/dijkstra.cpp \
     source/playback.cpp \
+    source/graph_io.cpp \
     -o dijkstra \
     -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
