@@ -7,6 +7,14 @@
 #include <stdexcept>
 #include <string>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#endif
+
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
 constexpr Rectangle CANVAS = {20.0f, 120.0f, 900.0f, 542.0f};
@@ -15,6 +23,8 @@ constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
 constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
 constexpr Rectangle SAVE_BUTTON = {455.0f, 58.0f, 80.0f, 42.0f};
 constexpr Rectangle LOAD_BUTTON = {540.0f, 58.0f, 80.0f, 42.0f};
+constexpr Rectangle IMAGE_BUTTON = {625.0f, 58.0f, 85.0f, 42.0f};
+constexpr Rectangle IMAGE_VISIBILITY_BUTTON = {715.0f, 58.0f, 85.0f, 42.0f};
 constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_CLOSE_BUTTON = {909.0f, 124.0f, 32.0f, 32.0f};
 constexpr Rectangle EDGE_DIRECTION_BUTTON = {640.0f, 535.0f, 240.0f, 34.0f};
@@ -121,6 +131,45 @@ void finishWeightEntry(GraphApp &graph, EditorState &editor) {
   editor.enteringWeight = false;
   editor.weightInput.clear();
   editor.edgeStartNode = -1;
+}
+
+bool browseForImageFile(std::string& selectedPath) {
+#if defined(_WIN32)
+  char fileName[MAX_PATH] = {};
+  OPENFILENAMEA dialog{};
+  dialog.lStructSize = sizeof(dialog);
+  dialog.hwndOwner = GetActiveWindow();
+  dialog.lpstrFilter =
+      "Image Files\0*.png;*.jpg;*.jpeg\0PNG Files\0*.png\0JPEG Files\0*.jpg;*.jpeg\0All Files\0*.*\0";
+  dialog.lpstrFile = fileName;
+  dialog.nMaxFile = MAX_PATH;
+  dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+  dialog.lpstrTitle = "Select graph reference image";
+  if (GetOpenFileNameA(&dialog)) {
+    selectedPath = fileName;
+    return true;
+  }
+#elif defined(__linux__)
+  const char* commands[] = {
+      "zenity --file-selection --title='Select graph reference image' --file-filter='Images | *.png *.jpg *.jpeg' 2>/dev/null",
+      "kdialog --getopenfilename . '*.png *.jpg *.jpeg' 2>/dev/null"
+  };
+  for (const char* command : commands) {
+    FILE* pipe = popen(command, "r");
+    if (!pipe) continue;
+    std::string result;
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), pipe)) result += buffer;
+    const int status = pclose(pipe);
+    while (!result.empty() && (result.back() == '\n' || result.back() == '\r'))
+      result.pop_back();
+    if (status == 0 && !result.empty()) {
+      selectedPath = result;
+      return true;
+    }
+  }
+#endif
+  return false;
 }
 
 bool browseForTextFile(std::string& selectedPath) {
@@ -309,6 +358,47 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
   // Saving and loading use a path-entry dialog. Relative paths are resolved
   // from the directory where the application was launched.
+  // Image loading is modal so path typing and the native picker cannot
+  // accidentally trigger graph-editing shortcuts.
+  if (editor.editingImagePath) {
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, {790, 325, 100, 44})) {
+      std::string selectedPath;
+      if (browseForImageFile(selectedPath)) {
+        editor.imagePath = selectedPath;
+        setEditorStatus(editor, "Selected image: " + selectedPath);
+      } else {
+        setEditorStatus(editor, "Image picker cancelled or unavailable. You can type the path instead.");
+      }
+      return;
+    }
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.editingImagePath = false;
+      setEditorStatus(editor, "Image import cancelled.");
+      return;
+    }
+    if (IsKeyPressed(KEY_ENTER)) {
+      std::string error;
+      if (loadImageReference(editor.imageReference, editor.imagePath, error)) {
+        editor.editingImagePath = false;
+        setEditorStatus(editor, "Reference image loaded. Trace vertices and edges over it.");
+      } else {
+        setEditorStatus(editor, error);
+      }
+      return;
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && !editor.imagePath.empty())
+      editor.imagePath.pop_back();
+    int character = GetCharPressed();
+    while (character > 0) {
+      if (character >= 32 && character <= 126 &&
+          editor.imagePath.size() < 240)
+        editor.imagePath.push_back(static_cast<char>(character));
+      character = GetCharPressed();
+    }
+    return;
+  }
+
   if (editor.editingGraphFilePath) {
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
         CheckCollisionPointRec(mouse, {790, 325, 100, 44}) &&
@@ -513,6 +603,26 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   // Toolbar controls.
+  if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+      CheckCollisionPointRec(mouse, IMAGE_BUTTON)) {
+    editor.imagePath = editor.imageReference.path;
+    editor.editingImagePath = true;
+    setEditorStatus(editor, "Choose a PNG or JPG reference image.");
+    return;
+  }
+
+  if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+      CheckCollisionPointRec(mouse, IMAGE_VISIBILITY_BUTTON)) {
+    if (!editor.imageReference.loaded) {
+      setEditorStatus(editor, "Import a reference image first.");
+    } else {
+      editor.imageReference.visible = !editor.imageReference.visible;
+      setEditorStatus(editor, editor.imageReference.visible
+          ? "Reference image shown." : "Reference image hidden.");
+    }
+    return;
+  }
+
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
       CheckCollisionPointRec(mouse, SAVE_BUTTON)) {
     editor.graphFileSaveMode = true;
