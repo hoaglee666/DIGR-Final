@@ -197,6 +197,9 @@ float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
     int supported = 0;
     int currentRun = 0;
     int longestRun = 0;
+    int supportedAtStart = 0;
+    int supportedAtEnd = 0;
+    const int endpointWindow = std::max(3, (sampleCount + 1) / 8);
     for (int i = 0; i <= sampleCount; ++i) {
         const float fraction = static_cast<float>(i) / sampleCount;
         const float t = firstT + (lastT - firstT) * fraction;
@@ -208,12 +211,15 @@ float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
 
         const int x = cvRound(point.x);
         const int y = cvRound(point.y);
-        if (x >= 0 && x < distanceToEdge.cols &&
+        const bool onEdge = x >= 0 && x < distanceToEdge.cols &&
             y >= 0 && y < distanceToEdge.rows &&
-            distanceToEdge.at<float>(y, x) <= 5.0f) {
+            distanceToEdge.at<float>(y, x) <= 5.0f;
+        if (onEdge) {
             ++supported;
             ++currentRun;
             longestRun = std::max(longestRun, currentRun);
+            if (i < endpointWindow) ++supportedAtStart;
+            if (i >= sampleCount + 1 - endpointWindow) ++supportedAtEnd;
         } else {
             currentRun = 0;
         }
@@ -221,9 +227,13 @@ float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
 
     const float coverage = static_cast<float>(supported) / (sampleCount + 1);
     const float continuity = static_cast<float>(longestRun) / (sampleCount + 1);
-    // Require stronger support than before. This rejects unrelated curves
-    // that happen to pass near a candidate pair for only part of its length.
-    if (coverage < 0.64f || continuity < 0.38f) return 0.0f;
+    const float startCoverage = static_cast<float>(supportedAtStart) / endpointWindow;
+    const float endCoverage = static_cast<float>(supportedAtEnd) / endpointWindow;
+    // A real edge must be visible near BOTH vertex boundaries. Without these
+    // endpoint checks, a short central segment can match the middle of a
+    // large Bezier curve and be mistaken for a complete connection.
+    if (coverage < 0.64f || continuity < 0.38f ||
+        startCoverage < 0.35f || endCoverage < 0.35f) return 0.0f;
     return std::min(1.0f, 0.7f * coverage + 0.3f * continuity);
 }
 
@@ -235,18 +245,24 @@ float scoreStraight(const cv::Mat& distanceToEdge,
     int supported = 0;
     int currentRun = 0;
     int longestRun = 0;
+    int supportedAtStart = 0;
+    int supportedAtEnd = 0;
+    const int endpointWindow = std::max(3, (sampleCount + 1) / 8);
     for (int i = 0; i <= sampleCount; ++i) {
         const float t = static_cast<float>(i) / sampleCount;
         const float distance = startDistance + (endDistance - startDistance) * t;
         const cv::Point2f point = a + axis * distance;
         const int x = cvRound(point.x);
         const int y = cvRound(point.y);
-        if (x >= 0 && x < distanceToEdge.cols &&
+        const bool onEdge = x >= 0 && x < distanceToEdge.cols &&
             y >= 0 && y < distanceToEdge.rows &&
-            distanceToEdge.at<float>(y, x) <= 4.5f) {
+            distanceToEdge.at<float>(y, x) <= 4.5f;
+        if (onEdge) {
             ++supported;
             ++currentRun;
             longestRun = std::max(longestRun, currentRun);
+            if (i < endpointWindow) ++supportedAtStart;
+            if (i >= sampleCount + 1 - endpointWindow) ++supportedAtEnd;
         } else {
             currentRun = 0;
         }
@@ -254,7 +270,10 @@ float scoreStraight(const cv::Mat& distanceToEdge,
 
     const float coverage = static_cast<float>(supported) / (sampleCount + 1);
     const float continuity = static_cast<float>(longestRun) / (sampleCount + 1);
-    if (coverage < 0.66f || continuity < 0.45f) return 0.0f;
+    const float startCoverage = static_cast<float>(supportedAtStart) / endpointWindow;
+    const float endCoverage = static_cast<float>(supportedAtEnd) / endpointWindow;
+    if (coverage < 0.66f || continuity < 0.45f ||
+        startCoverage < 0.35f || endCoverage < 0.35f) return 0.0f;
     return std::min(1.0f, 0.75f * coverage + 0.25f * continuity);
 }
 }
