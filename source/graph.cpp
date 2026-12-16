@@ -45,7 +45,15 @@ bool GraphApp::addNode(Vector2 position) {
     for (int candidate = 0; candidate < MAX_VERTICES; ++candidate) {
         const std::string proposed = makeNodeLabel(candidate);
         const bool used = std::any_of(nodes.begin(), nodes.end(),
-            [&](const Node& node) { return node.label == proposed; });
+            [&](const Node& node) {
+                if (node.label.size() != proposed.size()) return false;
+                for (std::size_t i = 0; i < proposed.size(); ++i) {
+                    if (std::tolower(static_cast<unsigned char>(node.label[i])) !=
+                        std::tolower(static_cast<unsigned char>(proposed[i])))
+                        return false;
+                }
+                return true;
+            });
         if (!used) {
             label = proposed;
             break;
