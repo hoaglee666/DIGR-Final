@@ -442,7 +442,7 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
   if (editor.showHelp)
     drawHelpPopup();
   if (editor.showSampleMenu)
-    drawSampleMenu();
+    drawSampleMenu(editor);
   else
     drawEdgeEditor(graph, editor);
   if (editor.editingEdgeWeight)
