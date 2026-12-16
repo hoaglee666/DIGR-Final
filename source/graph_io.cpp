@@ -20,9 +20,9 @@ bool validSelection(int index, std::size_t count) {
 bool validLabel(const std::string& label) {
     if (label.empty() || label.size() > 12) return false;
     for (unsigned char character : label) {
-        if (std::isspace(character) && label.size() == 0) return false;
+        if (!std::isspace(character)) return true;
     }
-    return true;
+    return false;
 }
 
 bool labelsMatchIgnoreCase(const std::string& left,
