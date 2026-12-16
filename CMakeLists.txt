@@ -22,6 +22,7 @@ FetchContent_MakeAvailable(raylib)
 add_executable(dijkstra
     source/main.cpp
     source/graph.cpp
+    source/graph_io.cpp
     source/editor.cpp
     source/renderer.cpp
     source/dijkstra.cpp
@@ -41,6 +42,7 @@ if(BUILD_TESTING)
     add_executable(dijkstra_tests
         tests/dijkstra_tests.cpp
         source/graph.cpp
+        source/graph_io.cpp
         source/dijkstra.cpp
     )
 
