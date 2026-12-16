@@ -313,21 +313,39 @@ void drawEdgeEditor(const GraphApp &graph, const EditorState &editor) {
   drawText(TextFormat("WEIGHT: %d", edge.weight), 765, 588, 15, TEXT);
 }
 
-void drawSampleMenu() {
+void drawSampleMenu(const EditorState& editor) {
   DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.68f));
-  DrawRectangleRounded({340, 185, 600, 390}, 0.035f, 10, PANEL_BG);
-  drawText("LOAD A GRAPH", 385, 205, 24, TEXT);
-  drawText("Choose a preset or generate a random graph.", 385, 235, 16, MUTED);
-  drawButton({380, 255, 520, 42}, "WEIGHTED DETOUR (DIRECTED)", false, true);
-  drawButton({380, 305, 520, 42}, "UNDIRECTED NETWORK");
-  drawButton({380, 355, 520, 42}, "DIRECTED NETWORK");
-  drawButton({380, 415, 520, 42}, "GENERATE RANDOM GRAPH", false, true);
-  drawText("5-50 vertices, up to 150 edges, random layout and weights.", 385, 495, 14, MUTED);
-  drawText("Randomly chooses directed or undirected mode.", 385, 515, 14, MUTED);
-  drawText("A route from source to target is guaranteed.", 385, 535, 14, MUTED);
-  drawText("Esc or click outside to cancel.", 385, 555, 14, MUTED);
-}
+  DrawRectangleRounded({300, 145, 680, 465}, 0.035f, 10, PANEL_BG);
+  drawText("LOAD A GRAPH", 380, 165, 24, TEXT);
+  drawText("Choose a preset or generate a random graph.", 380, 195, 16, MUTED);
+  drawButton({380, 245, 520, 42}, "WEIGHTED DETOUR (DIRECTED)", false, true);
+  drawButton({380, 295, 520, 42}, "UNDIRECTED NETWORK");
+  drawButton({380, 345, 520, 42}, "DIRECTED NETWORK");
 
+  drawText("RANDOM GRAPH SIZE (leave either field empty for a random count)", 380, 385, 14, MUTED);
+  const Rectangle vertexField = {380, 405, 245, 42};
+  const Rectangle edgeField = {655, 405, 245, 42};
+  DrawRectangleRounded(vertexField, 0.08f, 8,
+      editor.randomCountInputFocus == 1 ? PANEL_ALT : BUTTON_BG);
+  DrawRectangleRounded(edgeField, 0.08f, 8,
+      editor.randomCountInputFocus == 2 ? PANEL_ALT : BUTTON_BG);
+  DrawRectangleLinesEx(vertexField, 1.5f,
+      editor.randomCountInputFocus == 1 ? ACCENT : DIVIDER);
+  DrawRectangleLinesEx(edgeField, 1.5f,
+      editor.randomCountInputFocus == 2 ? ACCENT : DIVIDER);
+  const std::string vertices = editor.randomVertexCountInput.empty()
+      ? "Vertices (2-50)" : editor.randomVertexCountInput;
+  const std::string edges = editor.randomEdgeCountInput.empty()
+      ? "Edges (1-150)" : editor.randomEdgeCountInput;
+  drawText(vertices.c_str(), 395, 417, 17,
+      editor.randomVertexCountInput.empty() ? MUTED : TEXT);
+  drawText(edges.c_str(), 670, 417, 17,
+      editor.randomEdgeCountInput.empty() ? MUTED : TEXT);
+  drawButton({380, 465, 520, 42}, "GENERATE RANDOM GRAPH", false, true);
+  drawText("Weights: 1-20. Direction, source, target and layout stay random.", 380, 525, 14, MUTED);
+  drawText("A route from source to target is guaranteed.", 380, 547, 14, MUTED);
+  drawText("Enter = generate     Esc = close", 380, 575, 14, MUTED);
+}
 void drawEdgeWeightDialog(const EditorState &editor) {
   if (!editor.editingEdgeWeight)
     return;
