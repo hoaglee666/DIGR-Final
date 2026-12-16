@@ -22,6 +22,14 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(raylib)
 
+
+# Tesseract is optional. When its development package is present, image import
+# can OCR printed numeric edge labels; otherwise weights safely default to 1.
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(TESSERACT QUIET IMPORTED_TARGET tesseract)
+endif()
+
 # Application source files
 add_executable(dijkstra
     source/main.cpp
@@ -44,6 +52,12 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 # Link raylib and OpenCV.
 target_include_directories(dijkstra PRIVATE ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(dijkstra PRIVATE raylib ${OpenCV_LIBS})
+
+if(TESSERACT_FOUND)
+    target_compile_definitions(dijkstra PRIVATE DIGR_HAS_TESSERACT=1)
+    target_link_libraries(dijkstra PRIVATE PkgConfig::TESSERACT)
+endif()
+
 
 if(WIN32)
     target_link_libraries(dijkstra PRIVATE comdlg32)
@@ -81,5 +95,11 @@ if(BUILD_TESTING)
     )
     target_include_directories(graph_recognition_tests PRIVATE source ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(graph_recognition_tests PRIVATE raylib ${OpenCV_LIBS})
+
+    if(TESSERACT_FOUND)
+        target_compile_definitions(graph_recognition_tests PRIVATE DIGR_HAS_TESSERACT=1)
+        target_link_libraries(graph_recognition_tests PRIVATE PkgConfig::TESSERACT)
+    endif()
+
     add_test(NAME graph_recognition_tests COMMAND graph_recognition_tests)
 endif()
