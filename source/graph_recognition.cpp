@@ -127,15 +127,21 @@ bool readPrintedWeight(const cv::Mat& gray,
     const cv::Point2f normal(-axis.y, axis.x);
     const float trimA = radiusA + 5.0f;
     const float trimB = radiusB + 5.0f;
-    const int stripWidth = cvFloor(length - trimA - trimB);
-    const int stripHeight = std::max(48, cvRound(std::max(radiusA, radiusB) * 1.35f));
-    if (stripWidth < 20) return false;
+    const float visibleLength = length - trimA - trimB;
+    if (visibleLength < 20.0f) return false;
 
-    cv::Mat strip(stripHeight, stripWidth, CV_8UC1, cv::Scalar(255));
-    for (int y = 0; y < stripHeight; ++y) {
-        for (int x = 0; x < stripWidth; ++x) {
-            const cv::Point2f source = a + axis * (trimA + x) +
-                normal * (static_cast<float>(y) - stripHeight * 0.5f);
+    // Weight badges are normally placed around the middle of an edge. Read
+    // only a local patch there instead of the entire edge, which may contain
+    // vertex labels, arrowheads, or other nearby numbers.
+    const int patchWidth = std::max(34, cvRound(std::min(76.0f, visibleLength * 0.42f)));
+    const int patchHeight = std::max(34, cvRound(std::max(radiusA, radiusB) * 1.55f));
+    cv::Mat strip(patchHeight, patchWidth, CV_8UC1, cv::Scalar(255));
+    const float centerDistance = (trimA + length - trimB) * 0.5f;
+    for (int y = 0; y < patchHeight; ++y) {
+        for (int x = 0; x < patchWidth; ++x) {
+            const cv::Point2f source = a + axis *
+                (centerDistance + static_cast<float>(x) - patchWidth * 0.5f) +
+                normal * (static_cast<float>(y) - patchHeight * 0.5f);
             const int sx = cvRound(source.x);
             const int sy = cvRound(source.y);
             if (sx >= 0 && sx < gray.cols && sy >= 0 && sy < gray.rows)
@@ -143,20 +149,19 @@ bool readPrintedWeight(const cv::Mat& gray,
         }
     }
 
-    // Upscaling helps OCR with the small edge labels commonly used in diagrams.
-    cv::resize(strip, strip, cv::Size(), 3.0, 3.0, cv::INTER_CUBIC);
+    // Upscale the local badge crop and add a white border for Tesseract.
+    cv::resize(strip, strip, cv::Size(), 4.0, 4.0, cv::INTER_CUBIC);
     cv::Mat enhanced;
     cv::GaussianBlur(strip, enhanced, cv::Size(3, 3), 0.0);
     cv::threshold(enhanced, enhanced, 0, 255,
                   cv::THRESH_BINARY | cv::THRESH_OTSU);
-    // Tesseract can handle either polarity, but explicitly enabling inversion
-    // helps with the common white digits inside dark circular weight badges.
     cv::bitwise_not(enhanced, enhanced);
-    
+    cv::copyMakeBorder(enhanced, enhanced, 24, 24, 24, 24,
+                       cv::BORDER_CONSTANT, cv::Scalar(255));
 
     tesseract::TessBaseAPI ocr;
     if (ocr.Init(nullptr, "eng", tesseract::OEM_LSTM_ONLY) != 0) return false;
-    ocr.SetPageSegMode(tesseract::PSM_SINGLE_LINE);
+    ocr.SetPageSegMode(tesseract::PSM_SINGLE_WORD);
     ocr.SetVariable("tessedit_char_whitelist", "0123456789");
     ocr.SetImage(enhanced.data, enhanced.cols, enhanced.rows, 1,
                  static_cast<int>(enhanced.step));
@@ -173,12 +178,12 @@ bool readPrintedWeight(const cv::Mat& gray,
     delete[] raw;
     ocr.End();
 
-    if (digits.empty()) return false;
+    if (digits.empty() || certainty < 55.0f) return false;
     try {
         const long parsed = std::stol(digits);
         if (parsed < 0 || parsed > 1000000000L) return false;
         weight = static_cast<int>(parsed);
-        confidence = std::clamp(certainty, 0.0f, 1.0f);
+        confidence = std::clamp(certainty / 100.0f, 0.0f, 1.0f);
         return true;
     } catch (...) {
         return false;
@@ -216,10 +221,41 @@ float scoreCurve(const cv::Mat& distanceToEdge, const cv::Point2f& start,
 
     const float coverage = static_cast<float>(supported) / (sampleCount + 1);
     const float continuity = static_cast<float>(longestRun) / (sampleCount + 1);
-    // Coverage alone can be fooled by unrelated marks. Requiring one
-    // reasonably long uninterrupted run rejects scattered edge fragments.
-    if (coverage < 0.58f || continuity < 0.30f) return 0.0f;
+    // Require stronger support than before. This rejects unrelated curves
+    // that happen to pass near a candidate pair for only part of its length.
+    if (coverage < 0.64f || continuity < 0.38f) return 0.0f;
     return std::min(1.0f, 0.7f * coverage + 0.3f * continuity);
+}
+
+float scoreStraight(const cv::Mat& distanceToEdge,
+                    const cv::Point2f& a, const cv::Point2f& b,
+                    float startDistance, float endDistance,
+                    int sampleCount) {
+    const cv::Point2f axis = (b - a) * (1.0f / cv::norm(b - a));
+    int supported = 0;
+    int currentRun = 0;
+    int longestRun = 0;
+    for (int i = 0; i <= sampleCount; ++i) {
+        const float t = static_cast<float>(i) / sampleCount;
+        const float distance = startDistance + (endDistance - startDistance) * t;
+        const cv::Point2f point = a + axis * distance;
+        const int x = cvRound(point.x);
+        const int y = cvRound(point.y);
+        if (x >= 0 && x < distanceToEdge.cols &&
+            y >= 0 && y < distanceToEdge.rows &&
+            distanceToEdge.at<float>(y, x) <= 4.5f) {
+            ++supported;
+            ++currentRun;
+            longestRun = std::max(longestRun, currentRun);
+        } else {
+            currentRun = 0;
+        }
+    }
+
+    const float coverage = static_cast<float>(supported) / (sampleCount + 1);
+    const float continuity = static_cast<float>(longestRun) / (sampleCount + 1);
+    if (coverage < 0.66f || continuity < 0.45f) return 0.0f;
+    return std::min(1.0f, 0.75f * coverage + 0.25f * continuity);
 }
 }
 
@@ -289,6 +325,10 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
 
     cv::Mat edges;
     cv::Canny(gray, edges, 45.0, 135.0);
+    cv::Mat inverseEdges;
+    cv::bitwise_not(edges, inverseEdges);
+    cv::Mat distanceToEdge;
+    cv::distanceTransform(inverseEdges, distanceToEdge, cv::DIST_L2, 3);
 
     // Arrowhead detection uses short line segments near each endpoint.
     // Direction is detected later from the widening silhouette of a filled
@@ -335,19 +375,20 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
                 bestCoverage = std::max(bestCoverage, overlap / (end - start));
             }
 
-            if (bestCoverage >= 0.35f)
-                candidates.push_back({u, v, std::min(1.0f, bestCoverage)});
+            const int sampleCount = std::max(40, cvRound(length / 2.5f));
+            const float pathScore = scoreStraight(
+                distanceToEdge, a, b, start, end, sampleCount);
+            // Hough alignment finds a plausible segment; the full-path check
+            // confirms that the connection actually reaches both vertices.
+            if (bestCoverage >= 0.45f && pathScore >= 0.60f)
+                candidates.push_back({u, v,
+                    std::min(1.0f, 0.55f * bestCoverage + 0.45f * pathScore)});
         }
     }
 
     // Second pass: fit quadratic Bezier paths to the edge map. A distance
     // transform makes the score tolerant of anti-aliasing and small gaps.
     // Straight connections found above are kept as-is and are not duplicated.
-    cv::Mat inverseEdges;
-    cv::bitwise_not(edges, inverseEdges);
-    cv::Mat distanceToEdge;
-    cv::distanceTransform(inverseEdges, distanceToEdge, cv::DIST_L2, 3);
-
     for (int u = 0; u < static_cast<int>(vertices.size()); ++u) {
         for (int v = u + 1; v < static_cast<int>(vertices.size()); ++v) {
             if (hasEdge(candidates, u, v)) continue;
