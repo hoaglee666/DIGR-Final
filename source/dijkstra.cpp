@@ -91,10 +91,13 @@ bool buildAdjacencyList(
             return false;
         }
 
-        adjacency[edge.u].push_back({edge.v, edge.weight});
-
-        if (!edge.directed) {
+        if (!edge.directed || edge.bidirectional) {
+            adjacency[edge.u].push_back({edge.v, edge.weight});
             adjacency[edge.v].push_back({edge.u, edge.weight});
+        } else if (edge.reversed) {
+            adjacency[edge.v].push_back({edge.u, edge.weight});
+        } else {
+            adjacency[edge.u].push_back({edge.v, edge.weight});
         }
     }
 

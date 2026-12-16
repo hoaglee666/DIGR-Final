@@ -126,18 +126,43 @@ void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
         const Vector2 end = {to.pos.x - unit.x * NODE_RADIUS, to.pos.y - unit.y * NODE_RADIUS};
 
         if (edge.directed) {
-            const Vector2 arrowTip = {to.pos.x - unit.x * (NODE_RADIUS + 1.5f),
-                                      to.pos.y - unit.y * (NODE_RADIUS + 1.5f)};
-            const Vector2 arrowBase = {arrowTip.x - unit.x * 12.0f,
-                                       arrowTip.y - unit.y * 12.0f};
-            const Vector2 perpendicular = {-unit.y, unit.x};
-            const Vector2 left = {arrowBase.x + perpendicular.x * 6.0f,
-                                  arrowBase.y + perpendicular.y * 6.0f};
-            const Vector2 right = {arrowBase.x - perpendicular.x * 6.0f,
-                                   arrowBase.y - perpendicular.y * 6.0f};
-            DrawLineEx(start, arrowBase, 3.0f, edgeColor);
-            DrawLineEx(arrowTip, left, 3.0f, edgeColor);
-            DrawLineEx(arrowTip, right, 3.0f, edgeColor);
+            const auto drawArrow = [&](Vector2 arrowStart, Vector2 arrowEnd) {
+                Vector2 arrowDirection = {arrowEnd.x - arrowStart.x,
+                                          arrowEnd.y - arrowStart.y};
+                const float arrowLength = std::sqrt(
+                    arrowDirection.x * arrowDirection.x +
+                    arrowDirection.y * arrowDirection.y);
+                if (arrowLength <= 0.0f) return;
+                arrowDirection.x /= arrowLength;
+                arrowDirection.y /= arrowLength;
+                const Vector2 arrowTip = {
+                    arrowEnd.x - arrowDirection.x * 1.5f,
+                    arrowEnd.y - arrowDirection.y * 1.5f};
+                const Vector2 arrowBase = {
+                    arrowTip.x - arrowDirection.x * 12.0f,
+                    arrowTip.y - arrowDirection.y * 12.0f};
+                const Vector2 perpendicular = {-arrowDirection.y,
+                                                arrowDirection.x};
+                const Vector2 left = {arrowBase.x + perpendicular.x * 6.0f,
+                                      arrowBase.y + perpendicular.y * 6.0f};
+                const Vector2 right = {arrowBase.x - perpendicular.x * 6.0f,
+                                       arrowBase.y - perpendicular.y * 6.0f};
+                DrawLineEx(arrowStart, arrowBase, 3.0f, edgeColor);
+                DrawLineEx(arrowTip, left, 3.0f, edgeColor);
+                DrawLineEx(arrowTip, right, 3.0f, edgeColor);
+            };
+            const Vector2 reverseStart = {
+                to.pos.x - unit.x * NODE_RADIUS,
+                to.pos.y - unit.y * NODE_RADIUS};
+            const Vector2 reverseEnd = {
+                from.pos.x + unit.x * NODE_RADIUS,
+                from.pos.y + unit.y * NODE_RADIUS};
+            if (edge.reversed) drawArrow(reverseStart, reverseEnd);
+            else drawArrow(start, end);
+            if (edge.bidirectional) {
+                if (edge.reversed) drawArrow(start, end);
+                else drawArrow(reverseStart, reverseEnd);
+            }
         } else {
             DrawLineEx(start, end, 3.0f, edgeColor);
         }
