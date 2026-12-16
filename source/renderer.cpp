@@ -282,6 +282,9 @@ void drawHelpPopup() {
       "SPEED                     - Change playback speed",
       "V                         - Detect vertices from reference image",
       "Vertex review: click circles to remove, image to add",
+      "E                         - Detect edges between imported vertices",
+      "Edge review: click lines to remove false detections",
+      "ENTER imports reviewed edges; ESC cancels",
       "ENTER confirms vertex import; ESC cancels"};
   int y = 198;
   for (const char *line : controls) {
@@ -423,6 +426,32 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
   drawToolbar(graph, editor, playback);
   DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
   drawImageReference(editor.imageReference, CANVAS);
+  if (editor.reviewingEdgeCandidates) {
+    for (std::size_t i = 0; i < editor.edgeCandidates.size(); ++i) {
+      const EdgeCandidate& candidate = editor.edgeCandidates[i];
+      if (candidate.u < 0 || candidate.v < 0 ||
+          candidate.u >= static_cast<int>(graph.nodes.size()) ||
+          candidate.v >= static_cast<int>(graph.nodes.size()))
+        continue;
+      const Vector2 a = graph.nodes[candidate.u].pos;
+      const Vector2 b = graph.nodes[candidate.v].pos;
+      DrawLineEx(a, b, 5.0f, Color{255, 165, 55, 230});
+      DrawCircleV((a + b) * 0.5f, 5.0f, Color{255, 220, 150, 255});
+      DrawText(TextFormat("%d", static_cast<int>(i + 1)),
+               static_cast<int>((a.x + b.x) * 0.5f + 8),
+               static_cast<int>((a.y + b.y) * 0.5f - 16), 14,
+               Color{255, 220, 150, 255});
+    }
+    DrawRectangleRounded({250, 570, 440, 76}, 0.04f, 8,
+                         Color{27, 39, 56, 235});
+    DrawText(TextFormat("EDGE REVIEW: %d suggestions",
+             static_cast<int>(editor.edgeCandidates.size())),
+             270, 582, 17, RAYWHITE);
+    DrawText("Click a highlighted line to remove a false detection", 270, 605,
+             14, Color{190, 205, 225, 255});
+    DrawText("ENTER: import edges (weight 1)   ESC: cancel", 270, 625, 13,
+             Color{190, 205, 225, 255});
+  }
   if (editor.reviewingVertexCandidates) {
     for (std::size_t i = 0; i < editor.vertexCandidates.size(); ++i) {
       const Vector2 p = imagePixelToCanvasPosition(
