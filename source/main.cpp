@@ -16,11 +16,15 @@ int main() {
     PlaybackState playback;
 
     while (!WindowShouldClose()) {
-        const bool helpWasOpen = editor.showHelp;
+        const bool modalWasOpen =
+            editor.showHelp || editor.editingEdgeWeight || editor.enteringWeight;
         updateEditor(graph, editor);
 
-        // Freeze playback while the help popup is open, including the frame it closes.
-        if (!editor.showHelp && !helpWasOpen)
+        // Do not let playback keyboard shortcuts consume input intended for
+        // a modal editor dialog, including the frame in which it closes.
+        const bool modalIsOpen =
+            editor.showHelp || editor.editingEdgeWeight || editor.enteringWeight;
+        if (!modalWasOpen && !modalIsOpen)
             updatePlayback(graph, playback);
 
         BeginDrawing();
