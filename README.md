@@ -107,15 +107,18 @@ The test script requires the same raylib and Linux development libraries as the 
 ## Saving and loading graphs
 
 Use **SAVE** or **LOAD** in the top toolbar. Enter a file path and press
-**Enter** to confirm, or **Esc** to cancel. Relative paths are resolved from
+**Enter** to confirm, or **Esc** to cancel. In the Load panel, use **BROWSE**
+to open the system file picker (Linux: Zenity or KDialog; if neither is installed,
+you can still type the path). Relative paths are resolved from
 the directory where the application was launched. The default path is `output/my_graph.txt`. The application creates the `output/` directory automatically when saving if it does not already exist. You can still enter another relative or absolute path.
 
 
-The **LOAD** action detects the file format from its first header line. It accepts the native format, an adjacency matrix, or an edge list. Imported vertices receive numeric labels (1, 2, 3, ...) and are arranged in a circle on the canvas; select the source and target again after importing.
+The **LOAD** action detects the file format from its first header line. It accepts the native format, an adjacency matrix, or an edge list. Imported vertices receive numeric labels (1, 2, 3, ...) and are arranged in a circle on the canvas; the optional `SELECTION` line can set the source and target during import; if it is
+omitted, select them after importing. Format keywords are case-insensitive.
 
 ### Adjacency matrix format
 
-The first line contains `MATRIX`, the vertex count, and the graph mode. Use `DIRECTED` or `UNDIRECTED`. Then provide an N-by-N matrix of non-negative integer weights. A value of 0 means there is no edge, so this format cannot represent a zero-weight edge. Undirected matrices must be symmetric.
+The first line contains `MATRIX`, the vertex count, and the graph mode. Use `DIRECTED` or `UNDIRECTED`. Then provide an N-by-N matrix of non-negative integer weights. A value of 0 means there is no edge, so this format cannot represent a zero-weight edge. Undirected matrices must be symmetric. Optionally add `SELECTION source target` after the matrix; use 1-based vertex numbers, or `-1 -1` for no selection.
 
 ```text
 MATRIX 4 UNDIRECTED
@@ -127,7 +130,7 @@ MATRIX 4 UNDIRECTED
 
 ### Edge list format
 
-The first line contains `EDGE_LIST`, the vertex count, edge count, and graph mode. Each following line contains a 1-based start vertex, end vertex, and non-negative weight. A weight of 0 is allowed.
+The first line contains `EDGE_LIST`, the vertex count, edge count, and graph mode. Each following line contains a 1-based start vertex, end vertex, and non-negative weight. A weight of 0 is allowed. Optionally add `SELECTION source target` after all edges; use 1-based vertex numbers, or `-1 -1` for no selection.
 
 ```text
 EDGE_LIST 4 4 DIRECTED
