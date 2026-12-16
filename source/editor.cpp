@@ -3,6 +3,7 @@
 #include "graph_recognition.h"
 #include "ui_layout.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
@@ -240,13 +241,29 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     }
     if (IsKeyPressed(KEY_ENTER)) {
       int imported = 0;
+      graph.directedMode = std::any_of(
+          editor.edgeCandidates.begin(), editor.edgeCandidates.end(),
+          [](const EdgeCandidate& candidate) { return candidate.directed; });
       for (const EdgeCandidate& candidate : editor.edgeCandidates) {
-        if (graph.addEdge(candidate.u, candidate.v, 1)) ++imported;
+        if (!graph.addEdge(candidate.u, candidate.v, candidate.weight)) continue;
+        // Apply the image's detected direction to the imported edge. The
+        // graph model supports per-edge direction, including reversed and
+        // bidirectional arrows.
+        for (Edge& edge : graph.edges) {
+          if (edge.u == candidate.u && edge.v == candidate.v) {
+            edge.directed = candidate.directed;
+            edge.reversed = candidate.directed && candidate.reversed;
+            edge.bidirectional = candidate.directed && candidate.bidirectional;
+            edge.weight = candidate.weight;
+            break;
+          }
+        }
+        ++imported;
       }
       editor.reviewingEdgeCandidates = false;
       editor.edgeCandidates.clear();
       setEditorStatus(editor, "Imported " + std::to_string(imported) +
-          " detected edges with default weight 1. Review direction and weights.");
+          " edges with detected direction where arrowheads were found.");
       return;
     }
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
