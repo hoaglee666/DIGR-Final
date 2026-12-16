@@ -451,7 +451,7 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
     DrawText(TextFormat("EDGE REVIEW: %d suggestions",
              static_cast<int>(editor.edgeCandidates.size())),
              270, 582, 17, RAYWHITE);
-    DrawText("Click a highlighted line to remove a false detection", 270, 605,
+    DrawText("Click a line to remove it   ? = uncertain weight", 270, 605,
              14, Color{190, 205, 225, 255});
     DrawText("ENTER: import suggestions   ESC: cancel", 270, 625, 13,
              Color{190, 205, 225, 255});
