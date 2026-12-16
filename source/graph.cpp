@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cctype>
 #include <random>
+#include <cstdint>
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
@@ -63,7 +64,13 @@ bool GraphApp::addNode(Vector2 position) {
     if (label.empty()) return false;
 
     const int newId = static_cast<int>(nodes.size());
-    nodes.push_back({newId, label, position});
+    static std::mt19937 colorRng(std::random_device{}());
+    static const float hueOffset =
+        std::uniform_real_distribution<float>(0.0f, 360.0f)(colorRng);
+    const float hue = std::fmod(hueOffset +
+        static_cast<float>(newId) * 137.507764f, 360.0f);
+    const Color nodeColor = ColorFromHSV(hue, 0.62f, 0.96f);
+    nodes.push_back({newId, label, position, nodeColor});
     return true;
 }
 
@@ -259,7 +266,18 @@ bool GraphApp::generateRandomGraph() {
 void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
     for (std::size_t edgeIndex = 0; edgeIndex < edges.size(); ++edgeIndex) {
         const Edge& edge = edges[edgeIndex];
-        const Color edgeColor = edgeIndex < edgeColors.size() ? edgeColors[edgeIndex] : EDGE_DEFAULT;
+        const Color fromColor = nodes[edge.u].color.a == 0
+            ? ColorFromHSV(std::fmod(edge.u * 137.507764f, 360.0f), 0.62f, 0.96f)
+            : nodes[edge.u].color;
+        const Color toColor = nodes[edge.v].color.a == 0
+            ? ColorFromHSV(std::fmod(edge.v * 137.507764f, 360.0f), 0.62f, 0.96f)
+            : nodes[edge.v].color;
+        const Color mixedEdgeColor = {
+            static_cast<unsigned char>((fromColor.r + toColor.r) / 2),
+            static_cast<unsigned char>((fromColor.g + toColor.g) / 2),
+            static_cast<unsigned char>((fromColor.b + toColor.b) / 2), 220};
+        const Color edgeColor = edgeIndex < edgeColors.size()
+            ? edgeColors[edgeIndex] : mixedEdgeColor;
         const Node& from = nodes[edge.u];
         const Node& to = nodes[edge.v];
         Vector2 direction = {to.pos.x - from.pos.x, to.pos.y - from.pos.y};
@@ -311,19 +329,28 @@ void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
             DrawLineEx(start, end, 3.0f, edgeColor);
         }
 
-        const Vector2 midpoint = {(from.pos.x + to.pos.x) / 2.0f,
-                                  (from.pos.y + to.pos.y) / 2.0f};
+        const float labelT = (edgeIndex % 2 == 0) ? 0.38f : 0.62f;
+        const float side = ((edgeIndex / 2) % 2 == 0) ? 1.0f : -1.0f;
+        const Vector2 midpoint = {
+            from.pos.x + (to.pos.x - from.pos.x) * labelT - unit.y * 9.0f * side,
+            from.pos.y + (to.pos.y - from.pos.y) * labelT + unit.x * 9.0f * side};
         const std::string weightText = std::to_string(edge.weight);
-        DrawCircleV(midpoint, 13.0f, WEIGHT_BG);
+        const Color weightFill = {
+            static_cast<unsigned char>(mixedEdgeColor.r * 0.24f + 20),
+            static_cast<unsigned char>(mixedEdgeColor.g * 0.24f + 27),
+            static_cast<unsigned char>(mixedEdgeColor.b * 0.24f + 38), 255};
+        DrawCircleV(midpoint, 13.0f, weightFill);
         DrawCircleLines(static_cast<int>(midpoint.x), static_cast<int>(midpoint.y),
-                        13.0f, Color{90, 112, 140, 255});
+                        13.0f, mixedEdgeColor);
         const int weightWidth = MeasureText(weightText.c_str(), 16);
         DrawText(weightText.c_str(), static_cast<int>(midpoint.x) - weightWidth / 2,
                  static_cast<int>(midpoint.y) - 8, 16, TEXT_PRIMARY);
     }
 
     for (const Node& node : nodes) {
-        Color fill = NODE_FILL;
+        Color fill = node.color.a == 0
+            ? ColorFromHSV(std::fmod(node.id * 137.507764f, 360.0f), 0.62f, 0.96f)
+            : node.color;
         if (node.id == startNode) fill = SOURCE_FILL;
         else if (node.id == targetNode) fill = TARGET_FILL;
         DrawCircleV(node.pos, NODE_RADIUS, fill);
