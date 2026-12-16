@@ -3,6 +3,9 @@
 
 #include "graph.h"
 #include "image_reference.h"
+#include "graph_recognition.h"
+
+#include <vector>
 
 #include <string>
 
@@ -25,6 +28,8 @@ struct EditorState {
     std::string graphFilePath = "output/my_graph.txt";
     std::string imagePath;
     ImageReference imageReference;
+    bool reviewingVertexCandidates = false;
+    std::vector<VertexCandidate> vertexCandidates;
     std::string edgeWeightInput;
     std::string weightInput;
     std::string randomVertexCountInput;
