@@ -11,6 +11,7 @@ g++ -std=c++17 \
     -Isource \
     tests/dijkstra_tests.cpp \
     source/graph.cpp \
+    source/graph_io.cpp \
     source/dijkstra.cpp \
     -o "$TEST_BINARY" \
     -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
