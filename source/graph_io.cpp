@@ -11,6 +11,12 @@
 #include <vector>
 
 namespace {
+std::string upperToken(std::string value) {
+    for (char& character : value)
+        character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    return value;
+}
+
 bool validIndex(int index, std::size_t count) {
     return index >= 0 && index < static_cast<int>(count);
 }
@@ -136,11 +142,11 @@ bool createImportedVertices(GraphApp& graph, int count, std::string& error) {
 bool readDirectionMode(std::istream& input, bool& directed,
                         std::string& error) {
     std::string mode;
-    if (!(input >> mode) || (mode != "DIRECTED" && mode != "UNDIRECTED")) {
+    if (!(input >> mode) || (upperToken(mode) != "DIRECTED" && upperToken(mode) != "UNDIRECTED")) {
         error = "Expected DIRECTED or UNDIRECTED after the format header.";
         return false;
     }
-    directed = mode == "DIRECTED";
+    directed = upperToken(mode) == "DIRECTED";
     return true;
 }
 
@@ -152,18 +158,18 @@ bool loadNativeGraph(std::istream& input, GraphApp& loaded,
     int nodeCount = 0;
     int edgeCount = 0;
 
-    if (!(input >> token >> version) || token != "DIGRAPH" || version != 1) {
+    if (!(input >> token >> version) || upperToken(token) != "DIGRAPH" || version != 1) {
         error = "Unsupported native graph format or version.";
         return false;
     }
-    if (!(input >> token >> mode) || token != "MODE" ||
+    if (!(input >> token >> mode) || upperToken(token) != "MODE" ||
         (mode != 0 && mode != 1)) {
         error = "Invalid graph mode section.";
         return false;
     }
     loaded.directedMode = mode == 1;
 
-    if (!(input >> token >> nodeCount) || token != "NODES" ||
+    if (!(input >> token >> nodeCount) || upperToken(token) != "NODES" ||
         nodeCount < 0 || nodeCount > MAX_VERTICES) {
         error = "Invalid vertex count.";
         return false;
@@ -172,7 +178,7 @@ bool loadNativeGraph(std::istream& input, GraphApp& loaded,
     for (int i = 0; i < nodeCount; ++i) {
         Node node{};
         if (!(input >> token >> std::quoted(node.label) >>
-              node.pos.x >> node.pos.y) || token != "NODE") {
+              node.pos.x >> node.pos.y) || upperToken(token) != "NODE") {
             error = "Invalid vertex data.";
             return false;
         }
@@ -180,7 +186,7 @@ bool loadNativeGraph(std::istream& input, GraphApp& loaded,
         loaded.nodes.push_back(node);
     }
 
-    if (!(input >> token >> edgeCount) || token != "EDGES" ||
+    if (!(input >> token >> edgeCount) || upperToken(token) != "EDGES" ||
         edgeCount < 0 || edgeCount > MAX_EDGES) {
         error = "Invalid edge count.";
         return false;
@@ -192,7 +198,7 @@ bool loadNativeGraph(std::istream& input, GraphApp& loaded,
         int bidirectional = 0;
         int reversed = 0;
         if (!(input >> token >> edge.u >> edge.v >> edge.weight >>
-              directed >> bidirectional >> reversed) || token != "EDGE" ||
+              directed >> bidirectional >> reversed) || upperToken(token) != "EDGE" ||
             (directed != 0 && directed != 1) ||
             (bidirectional != 0 && bidirectional != 1) ||
             (reversed != 0 && reversed != 1)) {
@@ -206,10 +212,30 @@ bool loadNativeGraph(std::istream& input, GraphApp& loaded,
     }
 
     if (!(input >> token >> loaded.startNode >> loaded.targetNode) ||
-        token != "SELECTION") {
+        upperToken(token) != "SELECTION") {
         error = "Invalid source/target selection section.";
         return false;
     }
+    return true;
+}
+
+bool readOptionalSelection(std::istream& input, GraphApp& graph,
+                           std::string& error) {
+    std::string token;
+    if (!(input >> token)) { input.clear(); return true; }
+    int source = -1, target = -1;
+    if (upperToken(token) != "SELECTION" || !(input >> source >> target)) {
+        error = "Expected SELECTION followed by source and target vertex numbers.";
+        return false;
+    }
+    const int count = static_cast<int>(graph.nodes.size());
+    if ((source != -1 && (source < 1 || source > count)) ||
+        (target != -1 && (target < 1 || target > count))) {
+        error = "Source and target must be -1 or valid 1-based vertex numbers.";
+        return false;
+    }
+    graph.startNode = source == -1 ? -1 : source - 1;
+    graph.targetNode = target == -1 ? -1 : target - 1;
     return true;
 }
 
@@ -261,7 +287,7 @@ bool loadAdjacencyMatrix(std::istream& input, GraphApp& loaded,
             }
         }
     }
-    return true;
+    return readOptionalSelection(input, loaded, error);
 }
 
 bool loadEdgeList(std::istream& input, GraphApp& loaded,
@@ -298,7 +324,7 @@ bool loadEdgeList(std::istream& input, GraphApp& loaded,
             return false;
         }
     }
-    return true;
+    return readOptionalSelection(input, loaded, error);
 }
 
 bool hasOnlyTrailingWhitespace(std::istream& input) {
@@ -380,13 +406,13 @@ bool loadGraphFromFile(GraphApp& graph, const std::string& path,
 
     GraphApp loaded;
     bool success = false;
-    if (format == "DIGRAPH") {
+    if (upperToken(format) == "DIGRAPH") {
         success = loadNativeGraph(input, loaded, error);
-    } else if (format == "MATRIX") {
+    } else if (upperToken(format) == "MATRIX") {
         std::string header;
         input >> header;
         success = loadAdjacencyMatrix(input, loaded, error);
-    } else if (format == "EDGE_LIST") {
+    } else if (upperToken(format) == "EDGE_LIST") {
         std::string header;
         input >> header;
         success = loadEdgeList(input, loaded, error);
