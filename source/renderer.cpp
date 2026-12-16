@@ -267,6 +267,7 @@ void drawHelpPopup() {
   const char *controls[] = {
       "LEFT CLICK empty canvas   - Add a vertex",
       "LEFT CLICK + DRAG vertex  - Move a vertex",
+      "F2                        - Rename selected vertex",
       "RIGHT CLICK two vertices  - Create an edge",
       "S + LEFT CLICK vertex     - Set source",
       "T + LEFT CLICK vertex     - Set target",
@@ -411,6 +412,17 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
     drawEdgeEditor(graph, editor);
   if (editor.editingEdgeWeight)
     drawEdgeWeightDialog(editor);
+  if (editor.editingNodeLabel) {
+    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
+    DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
+    drawText("RENAME VERTEX", 470, 295, 23, TEXT);
+    DrawRectangleRounded({470, 335, 340, 42}, 0.08f, 8, PANEL_ALT);
+    const std::string shown =
+        editor.nodeLabelInput.empty() ? "_" : editor.nodeLabelInput;
+    drawText(shown.c_str(), 485, 344, 23, TEXT);
+    drawText("Enter = save     Esc = cancel", 470, 395, 16, MUTED);
+    drawText("Unique label, up to 12 characters", 470, 420, 14, MUTED);
+  }
   if (editor.enteringWeight) {
     DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
     DrawRectangleRounded({430, 270, 420, 170}, 0.04f, 8, PANEL_BG);
