@@ -7,6 +7,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace {
 bool validIndex(int index, std::size_t count) {
