@@ -102,13 +102,13 @@ bool validateGraph(const GraphApp& graph, std::string& error) {
 }
 
 Vector2 importedNodePosition(int index, int count) {
-    constexpr float PI = 3.14159265358979323846f;
+    constexpr float kPi = 3.14159265358979323846f;
     constexpr float CENTER_X = 470.0f;
     constexpr float CENTER_Y = 390.0f;
     constexpr float RADIUS_X = 350.0f;
     constexpr float RADIUS_Y = 205.0f;
-    const float angle = -PI / 2.0f +
-        (2.0f * PI * static_cast<float>(index) / static_cast<float>(count));
+    const float angle = -kPi / 2.0f +
+        (2.0f * kPi * static_cast<float>(index) / static_cast<float>(count));
     return {CENTER_X + RADIUS_X * std::cos(angle),
             CENTER_Y + RADIUS_Y * std::sin(angle)};
 }
