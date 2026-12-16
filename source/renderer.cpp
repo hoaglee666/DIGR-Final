@@ -363,7 +363,8 @@ void drawEdgeWeightDialog(const EditorState &editor) {
   drawText("Or press Enter / Esc", 470, 385, 14, MUTED);
 }
 
-void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
+void drawToolbar(const GraphApp &graph, const EditorState &editor,
+                 const PlaybackState &playback) {
   DrawRectangle(0, 0, 1280, 108, TOOLBAR);
   drawText("DIJKSTRA VISUALIZER", 22, 17, 23, TEXT);
   drawText("SHORTEST PATH LAB", 24, 39, 11, MUTED);
@@ -416,7 +417,7 @@ void shutdownRenderer() {
 void drawInterface(const GraphApp &graph, const EditorState &editor,
                    const PlaybackState &playback) {
   ClearBackground(BG);
-  drawToolbar(graph, playback);
+  drawToolbar(graph, editor, playback);
   DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
   drawImageReference(editor.imageReference, CANVAS);
   DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
