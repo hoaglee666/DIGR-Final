@@ -93,7 +93,7 @@ bool buildAdjacencyList(
 
         adjacency[edge.u].push_back({edge.v, edge.weight});
 
-        if (!edge.directed) {
+        if (!edge.directed || edge.bidirectional) {
             adjacency[edge.v].push_back({edge.u, edge.weight});
         }
     }
