@@ -69,7 +69,7 @@ std::string distanceText(long long distance) {
 
 std::vector<Color> edgeColorsForStep(const GraphApp &graph,
                                      const AlgorithmStep *step) {
-  std::vector<Color> colors(graph.edges.size(), Color{145, 164, 187, 255});
+  std::vector<Color> colors(graph.edges.size(), Color{0, 0, 0, 0});
   if (!step)
     return colors;
   if (step->type == StepType::Complete) {
