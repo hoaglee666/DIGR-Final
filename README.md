@@ -109,7 +109,34 @@ The test script requires the same raylib and Linux development libraries as the 
 Use **SAVE** or **LOAD** in the top toolbar. Enter a file path and press
 **Enter** to confirm, or **Esc** to cancel. Relative paths are resolved from
 the directory where the application was launched. For example, entering
-`my_graph.txt` saves or loads that file in the current working directory.
+`output/my_graph.txt` is the default. The application creates the `output/` directory automatically when saving if it does not already exist. You can still enter another relative or absolute path.
+
+
+The **LOAD** action detects the file format from its first header line. It accepts the native format, an adjacency matrix, or an edge list. Imported vertices receive numeric labels (1, 2, 3, ...) and are arranged in a circle on the canvas; select the source and target again after importing.
+
+### Adjacency matrix format
+
+The first line contains `MATRIX`, the vertex count, and the graph mode. Use `DIRECTED` or `UNDIRECTED`. Then provide an N-by-N matrix of non-negative integer weights. A value of 0 means there is no edge, so this format cannot represent a zero-weight edge. Undirected matrices must be symmetric.
+
+```text
+MATRIX 4 UNDIRECTED
+0 4 0 8
+4 0 2 0
+0 2 0 3
+8 0 3 0
+```
+
+### Edge list format
+
+The first line contains `EDGE_LIST`, the vertex count, edge count, and graph mode. Each following line contains a 1-based start vertex, end vertex, and non-negative weight. A weight of 0 is allowed.
+
+```text
+EDGE_LIST 4 4 DIRECTED
+1 2 4
+1 4 8
+2 3 2
+3 4 3
+```
 
 The native `.txt` format is versioned and preserves vertex labels and
 positions, edge endpoints and weights, each edge's direction settings, the
