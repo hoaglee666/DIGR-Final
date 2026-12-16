@@ -276,8 +276,9 @@ void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
             static_cast<unsigned char>((fromColor.r + toColor.r) / 2),
             static_cast<unsigned char>((fromColor.g + toColor.g) / 2),
             static_cast<unsigned char>((fromColor.b + toColor.b) / 2), 220};
-        const Color edgeColor = edgeIndex < edgeColors.size()
-            ? edgeColors[edgeIndex] : mixedEdgeColor;
+        const Color edgeColor = edgeIndex < edgeColors.size() &&
+            edgeColors[edgeIndex].a != 0
+                ? edgeColors[edgeIndex] : mixedEdgeColor;
         const Node& from = nodes[edge.u];
         const Node& to = nodes[edge.v];
         Vector2 direction = {to.pos.x - from.pos.x, to.pos.y - from.pos.y};
