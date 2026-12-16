@@ -201,24 +201,17 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
             const float gap = endDistance - startDistance;
             if (gap < 30.0f) continue;
 
-            // Fit the curve from the vertex centers, then skip the portions
-            // hidden by the vertex circles using Bezier parameters. Trimming
-            // points along the straight chord fails for broad arcs because
-            // their tangent can already be far from that chord near a vertex.
-            const float firstT = std::clamp(
-                (vertices[u].radius + 3.0f) / length, 0.04f, 0.35f);
-            const float lastT = 1.0f - std::clamp(
-                (vertices[v].radius + 3.0f) / length, 0.04f, 0.35f);
-            if (lastT <= firstT + 0.1f) continue;
-
+            // Fit from the vertex centers. For broad arcs the tangent at a
+            // vertex can be far from the straight chord, so trim by the
+            // Bezier tangent length rather than by chord distance.
             const cv::Point2f midpoint = (a + b) * 0.5f;
             const int sampleCount = std::max(60, static_cast<int>(length / 2.5f));
-            // A quadratic Bezier's midpoint reaches half the control-point
-            // offset. Permit large offsets so broad, near-semicircular arcs
-            // are considered, but cap the search to the image dimensions.
+            // A quadratic Bezier reaches half its control-point offset at
+            // the midpoint. This wider range supports broad, near-semicircular
+            // connections while remaining bounded by the image size.
             const float maximumBend = std::min(
-                std::min(length * 0.90f, static_cast<float>(std::max(gray.cols, gray.rows)) * 0.90f),
-                length * 0.90f);
+                length * 0.90f,
+                static_cast<float>(std::max(gray.cols, gray.rows)) * 0.90f);
             const float bendStep = std::max(5.0f, maximumBend / 36.0f);
             float bestScore = 0.0f;
 
@@ -226,9 +219,18 @@ std::vector<EdgeCandidate> detectEdgeCandidates(
             for (float bend = 8.0f; bend <= maximumBend; bend += bendStep) {
                 for (float sign : {-1.0f, 1.0f}) {
                     const cv::Point2f control = midpoint + normal * (bend * sign);
+                    const float startT = std::clamp(
+                        (vertices[u].radius + 3.0f) /
+                            (2.0f * std::sqrt((control - a).dot(control - a))),
+                        0.015f, 0.35f);
+                    const float endT = 1.0f - std::clamp(
+                        (vertices[v].radius + 3.0f) /
+                            (2.0f * std::sqrt((control - b).dot(control - b))),
+                        0.015f, 0.35f);
+                    if (endT <= startT + 0.1f) continue;
                     bestScore = std::max(bestScore,
                         scoreCurve(distanceToEdge, a, control, b,
-                                   firstT, lastT, sampleCount));
+                                   startT, endT, sampleCount));
                 }
             }
 
