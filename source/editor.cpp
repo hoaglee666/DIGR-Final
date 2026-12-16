@@ -11,7 +11,7 @@ constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
 constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
 constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
 constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
-constexpr Rectangle HELP_CLOSE_BUTTON = {910.0f, 125.0f, 30.0f, 30.0f};
+constexpr Rectangle HELP_CLOSE_BUTTON = {909.0f, 124.0f, 32.0f, 32.0f};
 constexpr Rectangle EDGE_DIRECTION_BUTTON = {640.0f, 535.0f, 240.0f, 34.0f};
 constexpr Rectangle EDGE_WEIGHT_BUTTON = {640.0f, 580.0f, 112.0f, 34.0f};
 constexpr Rectangle EDGE_EDITOR_CLOSE = {855.0f, 490.0f, 28.0f, 28.0f};
@@ -149,19 +149,50 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
 
     const Vector2 mouse = getLogicalMousePosition();
 
-    // The help popup is modal: graph editing is paused until it is closed.
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        if (CheckCollisionPointRec(mouse, HELP_BUTTON)) {
-            editor.showHelp = !editor.showHelp;
-            return;
-        }
-        if (editor.showHelp) {
-            if (CheckCollisionPointRec(mouse, HELP_CLOSE_BUTTON))
+    // Help popup is modal. The visible X closes it, and clicking outside
+    // the panel dismisses it as well.
+    if (editor.showHelp) {
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (CheckCollisionPointRec(mouse, HELP_CLOSE_BUTTON) ||
+                !CheckCollisionPointRec(mouse, {330, 110, 620, 510})) {
                 editor.showHelp = false;
-            return;
+            }
         }
+        return;
     }
-    if (editor.showHelp) return;\n\n    if (editor.showEdgeEditor && editor.selectedEdge >= 0 &&\n        editor.selectedEdge < static_cast<int>(graph.edges.size())) {\n        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {\n            if (CheckCollisionPointRec(mouse, EDGE_EDITOR_CLOSE)) {\n                editor.showEdgeEditor = false;\n                return;\n            }\n            if (CheckCollisionPointRec(mouse, EDGE_DIRECTION_BUTTON)) {\n                graph.edges[editor.selectedEdge].directed = !graph.edges[editor.selectedEdge].directed;\n                setEditorStatus(editor, graph.edges[editor.selectedEdge].directed ?\n                    "Selected edge is now directed." : "Selected edge is now undirected.");\n                return;\n            }\n            if (CheckCollisionPointRec(mouse, EDGE_WEIGHT_BUTTON)) {\n                editor.editingEdgeWeight = true;\n                editor.edgeWeightInput = std::to_string(graph.edges[editor.selectedEdge].weight);\n                return;\n            }\n            if (!CheckCollisionPointRec(mouse, {620, 480, 280, 170})) {\n                editor.showEdgeEditor = false;\n            } else {\n                return;\n            }\n        }\n    }
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(mouse, HELP_BUTTON)) {
+        editor.showHelp = true;
+        return;
+    }
+
+    // Edge properties panel is also modal while it is open.
+    if (editor.showEdgeEditor && editor.selectedEdge >= 0 &&
+        editor.selectedEdge < static_cast<int>(graph.edges.size())) {
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (CheckCollisionPointRec(mouse, EDGE_EDITOR_CLOSE) ||
+                !CheckCollisionPointRec(mouse, {620, 480, 280, 170})) {
+                editor.showEdgeEditor = false;
+                return;
+            }
+            if (CheckCollisionPointRec(mouse, EDGE_DIRECTION_BUTTON)) {
+                graph.edges[editor.selectedEdge].directed =
+                    !graph.edges[editor.selectedEdge].directed;
+                setEditorStatus(editor, graph.edges[editor.selectedEdge].directed
+                    ? "Selected edge is now directed."
+                    : "Selected edge is now undirected.");
+                return;
+            }
+            if (CheckCollisionPointRec(mouse, EDGE_WEIGHT_BUTTON)) {
+                editor.editingEdgeWeight = true;
+                editor.edgeWeightInput =
+                    std::to_string(graph.edges[editor.selectedEdge].weight);
+                return;
+            }
+        }
+        return;
+    }
 
     // Toolbar controls.
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
@@ -178,6 +209,7 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
         graph.clearGraph();
         editor.selectedNode = -1;
         editor.selectedEdge = -1;
+        editor.showEdgeEditor = false;
         editor.edgeStartNode = -1;
         editor.draggingNode = -1;
         setEditorStatus(editor, "Graph cleared.");
@@ -261,7 +293,8 @@ void updateEditor(GraphApp& graph, EditorState& editor) {
             if (edgeIndex >= 0) {
                 editor.selectedEdge = edgeIndex;
                 editor.selectedNode = -1;
-                setEditorStatus(editor, "Edge selected. Press Delete to remove it.");
+                editor.showEdgeEditor = true;
+                setEditorStatus(editor, "Edge selected. Edit its direction or weight.");
             } else {
                 if (graph.addNode(mouse)) {
                     editor.selectedNode = static_cast<int>(graph.nodes.size()) - 1;
