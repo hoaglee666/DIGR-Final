@@ -10,6 +10,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Download raylib 5.0 automatically
 include(FetchContent)
 
+# Raylib 5.0 uses older CMake policy compatibility declarations.
+# Keep its build compatible with newer CMake releases.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 FetchContent_Declare(
     raylib
     GIT_REPOSITORY https://github.com/raysan5/raylib.git
