@@ -55,4 +55,14 @@ if(BUILD_TESTING)
     target_link_libraries(dijkstra_tests PRIVATE raylib)
 
     add_test(NAME dijkstra_engine_tests COMMAND dijkstra_tests)
+
+    add_executable(image_reference_tests
+        tests/image_reference_tests.cpp
+        source/image_reference.cpp
+    )
+
+    target_include_directories(image_reference_tests PRIVATE source)
+    target_link_libraries(image_reference_tests PRIVATE raylib)
+
+    add_test(NAME image_reference_tests COMMAND image_reference_tests)
 endif()
