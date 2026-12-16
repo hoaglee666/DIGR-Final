@@ -197,17 +197,113 @@ bool GraphApp::loadSampleGraph(int sampleIndex) {
     clearGraph(); return false;
 }
 
-bool GraphApp::generateRandomGraph() {
+bool GraphApp::generateRandomGraph(int requestedVertexCount,
+                                    int requestedEdgeCount,
+                                    std::string* error) {
     std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<int> countDistribution(5, MAX_VERTICES);
-    const int vertexCount = countDistribution(rng);
-    std::uniform_int_distribution<int> modeDistribution(0, 1);
-    const bool directed = modeDistribution(rng) == 1;
+
+    const bool chooseVertexCount = requestedVertexCount < 0;
+    const bool chooseEdgeCount = requestedEdgeCount < 0;
+    if (!chooseVertexCount &&
+        (requestedVertexCount < 2 || requestedVertexCount > MAX_VERTICES)) {
+        if (error) *error = "Vertex count must be between 2 and 50.";
+        return false;
+    }
+    if (!chooseEdgeCount &&
+        (requestedEdgeCount < 1 || requestedEdgeCount > MAX_EDGES)) {
+        if (error) *error = "Edge count must be between 1 and 150.";
+        return false;
+    }
+
+    int vertexCount = requestedVertexCount;
+    bool directed = false;
+    int edgeCount = requestedEdgeCount;
+
+    if (chooseVertexCount && chooseEdgeCount) {
+        // Preserve the original defaults and random selection behavior.
+        std::uniform_int_distribution<int> countDistribution(5, MAX_VERTICES);
+        vertexCount = countDistribution(rng);
+        std::uniform_int_distribution<int> modeDistribution(0, 1);
+        directed = modeDistribution(rng) == 1;
+        const int maximumEdges = std::min(
+            MAX_EDGES, directed ? vertexCount * (vertexCount - 1)
+                                : vertexCount * (vertexCount - 1) / 2);
+        std::uniform_int_distribution<int> edgeCountDistribution(
+            vertexCount - 1, maximumEdges);
+        edgeCount = edgeCountDistribution(rng);
+    } else if (chooseEdgeCount) {
+        vertexCount = requestedVertexCount;
+        std::uniform_int_distribution<int> modeDistribution(0, 1);
+        directed = modeDistribution(rng) == 1;
+        const int maximumEdges = std::min(
+            MAX_EDGES, directed ? vertexCount * (vertexCount - 1)
+                                : vertexCount * (vertexCount - 1) / 2);
+        if (maximumEdges < vertexCount - 1) {
+            if (error) *error = "This vertex count cannot support a connected graph within the edge limit.";
+            return false;
+        }
+        std::uniform_int_distribution<int> edgeCountDistribution(
+            vertexCount - 1, maximumEdges);
+        edgeCount = edgeCountDistribution(rng);
+    } else if (chooseVertexCount) {
+        // Keep the existing random vertex range (5-50), but only choose
+        // sizes and directions that can contain the requested edge count.
+        std::vector<std::pair<int, bool>> candidates;
+        for (int count = 5; count <= MAX_VERTICES; ++count) {
+            for (bool mode : {false, true}) {
+                const int capacity = std::min(
+                    MAX_EDGES, mode ? count * (count - 1)
+                                    : count * (count - 1) / 2);
+                if (edgeCount >= count - 1 && edgeCount <= capacity)
+                    candidates.push_back({count, mode});
+            }
+        }
+        if (candidates.empty()) {
+            if (error) *error = "That edge count cannot form a guaranteed source-to-target route with 5-50 vertices.";
+            return false;
+        }
+        std::uniform_int_distribution<std::size_t> candidateDistribution(
+            0, candidates.size() - 1);
+        const auto selected = candidates[candidateDistribution(rng)];
+        vertexCount = selected.first;
+        directed = selected.second;
+    } else {
+        // Keep direction random, but choose only a mode that supports the
+        // exact requested number of edges.
+        std::vector<bool> validModes;
+        for (bool mode : {false, true}) {
+            const int capacity = std::min(
+                MAX_EDGES, mode ? vertexCount * (vertexCount - 1)
+                                : vertexCount * (vertexCount - 1) / 2);
+            if (edgeCount >= vertexCount - 1 && edgeCount <= capacity)
+                validModes.push_back(mode);
+        }
+        if (validModes.empty()) {
+            const int undirectedCapacity = std::min(
+                MAX_EDGES, vertexCount * (vertexCount - 1) / 2);
+            const int directedCapacity = std::min(
+                MAX_EDGES, vertexCount * (vertexCount - 1));
+            if (edgeCount < vertexCount - 1) {
+                if (error) *error = "At least vertices - 1 edges are required to guarantee a route from source to target.";
+            } else {
+                if (error) *error = "The requested edge count exceeds the maximum for both graph directions (undirected: " +
+                    std::to_string(undirectedCapacity) + ", directed: " +
+                    std::to_string(directedCapacity) + ").";
+            }
+            return false;
+        }
+        std::uniform_int_distribution<std::size_t> modeChoice(
+            0, validModes.size() - 1);
+        directed = validModes[modeChoice(rng)];
+    }
+
     const int maximumEdges = std::min(
         MAX_EDGES, directed ? vertexCount * (vertexCount - 1)
                             : vertexCount * (vertexCount - 1) / 2);
-    std::uniform_int_distribution<int> edgeCountDistribution(vertexCount - 1, maximumEdges);
-    const int edgeCount = edgeCountDistribution(rng);
+    if (edgeCount < vertexCount - 1 || edgeCount > maximumEdges) {
+        if (error) *error = "The requested edge count is not valid for the selected graph size and direction.";
+        return false;
+    }
 
     clearGraph();
     directedMode = directed;
@@ -259,8 +355,10 @@ bool GraphApp::generateRandomGraph() {
     if (static_cast<int>(edges.size()) != edgeCount) {
         clearGraph();
         directedMode = directed;
+        if (error) *error = "Could not create the exact requested number of unique edges.";
         return false;
     }
+    if (error) error->clear();
     return true;
 }
 void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
