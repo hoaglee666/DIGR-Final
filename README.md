@@ -104,6 +104,19 @@ bash tests/run_dijkstra_tests.sh
 
 The test script requires the same raylib and Linux development libraries as the application.
 
+## Saving and loading graphs
+
+Use **SAVE** or **LOAD** in the top toolbar. Enter a file path and press
+**Enter** to confirm, or **Esc** to cancel. Relative paths are resolved from
+the directory where the application was launched. For example, entering
+`my_graph.txt` saves or loads that file in the current working directory.
+
+The native `.txt` format is versioned and preserves vertex labels and
+positions, edge endpoints and weights, each edge's direction settings, the
+graph's directed-mode setting, and the selected source and target. Loading is
+validated before replacing the current graph, so an invalid file does not
+erase the graph currently on the canvas.
+
 ## Dijkstra visualization controls
 
 After building and launching the application:
