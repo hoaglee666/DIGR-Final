@@ -437,7 +437,10 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
       const Vector2 b = graph.nodes[candidate.v].pos;
       DrawLineEx(a, b, 5.0f, Color{255, 165, 55, 230});
       DrawCircleV({(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f}, 5.0f, Color{255, 220, 150, 255});
-      DrawText(TextFormat("%d", static_cast<int>(i + 1)),
+      const char* direction = candidate.bidirectional ? "<->" :
+          candidate.directed ? (candidate.reversed ? "<-" : "->") : "--";
+      DrawText(TextFormat("%d %s w:%d", static_cast<int>(i + 1),
+                          direction, candidate.weight),
                static_cast<int>((a.x + b.x) * 0.5f + 8),
                static_cast<int>((a.y + b.y) * 0.5f - 16), 14,
                Color{255, 220, 150, 255});
@@ -449,7 +452,7 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
              270, 582, 17, RAYWHITE);
     DrawText("Click a highlighted line to remove a false detection", 270, 605,
              14, Color{190, 205, 225, 255});
-    DrawText("ENTER: import edges (weight 1)   ESC: cancel", 270, 625, 13,
+    DrawText("ENTER: import suggestions   ESC: cancel", 270, 625, 13,
              Color{190, 205, 225, 255});
   }
   if (editor.reviewingVertexCandidates) {
