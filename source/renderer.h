@@ -7,6 +7,8 @@
 void initializeRenderer();
 void shutdownRenderer();
 
+void drawMouseCursorOverlay();
+
 void drawInterface(const GraphApp& graph, const EditorState& editor,
                    const PlaybackState& playback);
 
