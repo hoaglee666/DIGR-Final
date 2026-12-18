@@ -7,7 +7,7 @@ int main() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1600, 900, "Dijkstra Shortest Path Visualization");
     // Hide the small OS cursor; draw a high-contrast in-app pointer instead.
-    DisableCursor();
+    HideCursor();
     SetWindowMinSize(1100, 700);
     SetExitKey(KEY_NULL); // Escape is used by the editor to cancel weight entry.
     SetTargetFPS(60);
