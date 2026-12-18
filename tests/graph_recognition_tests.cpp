@@ -68,14 +68,14 @@ void testDetectsHollowVertexWithLetterAndConnectedEdge() {
   settings.houghAccumulatorThreshold = 18.0;
 
   const auto candidates = detectVertexCandidates(image, settings);
-  const bool found = std::any_of(
-      candidates.begin(), candidates.end(),
-      [](const VertexCandidate &candidate) {
-        return std::hypot(candidate.center.x - 90.0f,
-                          candidate.center.y - 110.0f) < 9.0f;
-      });
-  expect(found,
-         "a hollow vertex should still be detected with an internal letter and an edge");
+  int nearNodeCount = 0;
+  for (const VertexCandidate &candidate : candidates) {
+    if (std::hypot(candidate.center.x - 90.0f,
+                   candidate.center.y - 110.0f) < 12.0f)
+      ++nearNodeCount;
+  }
+  expect(nearNodeCount == 1,
+         "a hollow vertex with a letter and connected edge should be detected exactly once");
 }
 
 void testDetectsFilledVerticesConnectedToEdges() {
@@ -101,6 +101,8 @@ void testDetectsFilledVerticesConnectedToEdges() {
   };
   expect(near(65.0f), "a filled left vertex should be detected");
   expect(near(355.0f), "a filled right vertex should be detected");
+  expect(candidates.size() == 2,
+         "each filled physical vertex should produce only one candidate");
 }
 
 void testRejectsStandaloneRoundDigitsAsVertices() {
