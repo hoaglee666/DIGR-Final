@@ -600,7 +600,35 @@ detectVertexCandidates(const cv::Mat &grayscale,
         return false;
     }
 
-    return true;
+    // A filled vertex must also contain dark pixels at its actual center.
+    // Testing only a ring lets the hollow bowl of a printed 9 pass as a
+    // solid circular node. Measure the filled area, not just its perimeter.
+    const float coreRadius = radius * 0.30f;
+    int corePixels = 0;
+    int darkCorePixels = 0;
+    const int coreBounds = cvCeil(coreRadius);
+    for (int dy = -coreBounds; dy <= coreBounds; ++dy) {
+      for (int dx = -coreBounds; dx <= coreBounds; ++dx) {
+        if (static_cast<float>(dx * dx + dy * dy) >
+            coreRadius * coreRadius)
+          continue;
+
+        const int x = cvRound(center.x) + dx;
+        const int y = cvRound(center.y) + dy;
+        if (x < 0 || x >= darkMask.cols || y < 0 || y >= darkMask.rows)
+          continue;
+
+        ++corePixels;
+        if (darkMask.at<unsigned char>(y, x) != 0)
+          ++darkCorePixels;
+      }
+    }
+
+    const float coreFill =
+        corePixels == 0 ? 0.0f
+                        : static_cast<float>(darkCorePixels) / corePixels;
+
+    return coreFill >= 0.65f;
   };
 
   // Detect filled circular nodes using the distance transform. The center
