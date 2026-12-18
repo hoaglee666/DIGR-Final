@@ -74,12 +74,12 @@ bool hasCircularVertexEvidence(const cv::Mat &darkMask,
   constexpr int samplesPerQuadrant = samples / 4;
   for (int hits : quadrantHits) {
     const float coverage = static_cast<float>(hits) / samplesPerQuadrant;
-    if (coverage < 0.80f) {
+    if (coverage < 0.62f) {
       allQuadrantsPresent = false;
       break;
     }
   }
-  if (ringCoverage >= 0.82f && allQuadrantsPresent)
+  if (ringCoverage >= 0.74f && allQuadrantsPresent)
     return true;
 
   // Filled-node evidence is only used by the distance-transform detector.
@@ -580,7 +580,7 @@ detectVertexCandidates(const cv::Mat &grayscale,
 
     const float innerCoverage = ringCoverageAt(radius - 2.0f);
     const float outerCoverage = ringCoverageAt(radius + 3.0f);
-    return innerCoverage >= 0.70f && outerCoverage <= 0.35f;
+    return innerCoverage >= 0.68f && outerCoverage <= 0.42f;
   };
 
   candidates.reserve(circles.size() + 16);
@@ -696,7 +696,7 @@ detectVertexCandidates(const cv::Mat &grayscale,
       bool duplicate = false;
       for (const VertexCandidate &existing : candidates) {
         const float mergeDistance =
-            std::max(6.0f, std::min(existing.radius, radius) * 0.55f);
+            std::max(10.0f, std::min(existing.radius, radius) * 1.35f);
         if (cv::norm(center - cv::Point2f(existing.center.x,
                                           existing.center.y)) < mergeDistance) {
           duplicate = true;
