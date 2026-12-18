@@ -161,6 +161,24 @@ void testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection() {
          "the left hollow vertex must survive a connected edge");
   expect(near(440.0f, 130.0f),
          "the right hollow vertex must survive an arrowhead at its edge");
+  if (candidates.size() != 2) {
+    std::cerr << "DEBUG: expected exactly 2 vertices, got "
+              << candidates.size() << '\\n';
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+      const VertexCandidate &candidate = candidates[i];
+      const float digitDistance =
+          std::hypot(candidate.center.x - 245.0f,
+                     candidate.center.y - 105.0f);
+      const float arrowDistance =
+          std::hypot(candidate.center.x - 400.0f,
+                     candidate.center.y - 130.0f);
+      std::cerr << "  candidate[" << i << "]: center=("
+                << candidate.center.x << ", " << candidate.center.y
+                << "), radius=" << candidate.radius
+                << ", distance-to-weight-digit=" << digitDistance
+                << ", distance-to-arrowhead=" << arrowDistance << '\\n';
+    }
+  }
   expect(candidates.size() == 2,
          "an edge-weight digit and arrowhead must not become extra vertices");
 }
