@@ -53,6 +53,31 @@ void testDetectsCircularVertices() {
   expect(foundSecond, "the second circle center should be close to its source");
 }
 
+
+void testDetectsHollowVertexWithLetterAndConnectedEdge() {
+  cv::Mat image(220, 360, CV_8UC1, cv::Scalar(245));
+  cv::circle(image, {90, 110}, 20, cv::Scalar(0), 3, cv::LINE_AA);
+  cv::putText(image, "A", {83, 117}, cv::FONT_HERSHEY_SIMPLEX, 0.65,
+              cv::Scalar(0), 2, cv::LINE_AA);
+  cv::line(image, {110, 110}, {330, 110}, cv::Scalar(0), 3, cv::LINE_AA);
+
+  VertexDetectionSettings settings;
+  settings.minimumCenterDistance = 30;
+  settings.minimumRadius = 12;
+  settings.maximumRadius = 28;
+  settings.houghAccumulatorThreshold = 18.0;
+
+  const auto candidates = detectVertexCandidates(image, settings);
+  const bool found = std::any_of(
+      candidates.begin(), candidates.end(),
+      [](const VertexCandidate &candidate) {
+        return std::hypot(candidate.center.x - 90.0f,
+                          candidate.center.y - 110.0f) < 9.0f;
+      });
+  expect(found,
+         "a hollow vertex should still be detected with an internal letter and an edge");
+}
+
 void testDetectsFilledVerticesConnectedToEdges() {
   cv::Mat image(260, 420, CV_8UC1, cv::Scalar(245));
   // Solid nodes with edge shafts touching their boundaries.
@@ -278,6 +303,7 @@ void testRejectsInvalidInput() {
 
 int main() {
   testDetectsCircularVertices();
+  testDetectsHollowVertexWithLetterAndConnectedEdge();
   testDetectsFilledVerticesConnectedToEdges();
   testRejectsStandaloneRoundDigitsAsVertices();
   testSortsVerticesInReadingOrder();
