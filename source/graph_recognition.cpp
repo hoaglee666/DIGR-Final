@@ -721,8 +721,55 @@ detectVertexCandidates(const cv::Mat &grayscale,
     const float coreFill =
         corePixels == 0 ? 0.0f
                         : static_cast<float>(darkCorePixels) / corePixels;
+    if (coreFill < 0.65f)
+      return false;
 
-    return coreFill >= 0.65f;
+    // A distance-transform peak is not automatically a circular vertex.
+    // Triangular arrowheads and thick digit strokes can also contain a
+    // locally wide dark region. Measure the distance from the candidate
+    // center to the first background pixel along many radial directions.
+    // A disk has nearly the same boundary distance in every direction;
+    // triangles have a much larger spread. A few missing rays are allowed
+    // because real vertices are connected to one or more edge shafts.
+    std::vector<float> radialBoundaries;
+    constexpr int radialSamples = 32;
+    const float maximumProbe = radius * 2.2f;
+    for (int i = 0; i < radialSamples; ++i) {
+      const float angle =
+          2.0f * static_cast<float>(CV_PI) * i / radialSamples;
+      for (float distance = std::max(2.0f, radius * 0.35f);
+           distance <= maximumProbe; distance += 0.75f) {
+        const int x = cvRound(center.x + distance * std::cos(angle));
+        const int y = cvRound(center.y + distance * std::sin(angle));
+        if (x < 0 || x >= darkMask.cols || y < 0 || y >= darkMask.rows)
+          break;
+        if (darkMask.at<unsigned char>(y, x) == 0) {
+          radialBoundaries.push_back(distance);
+          break;
+        }
+      }
+    }
+
+    if (radialBoundaries.size() < radialSamples * 2 / 3)
+      return false;
+
+    std::sort(radialBoundaries.begin(), radialBoundaries.end());
+    const float medianBoundary =
+        radialBoundaries[radialBoundaries.size() / 2];
+    if (medianBoundary < radius * 0.70f ||
+        medianBoundary > radius * 1.55f)
+      return false;
+
+    const float allowedDeviation = std::max(2.5f, medianBoundary * 0.28f);
+    const int circularRays = static_cast<int>(std::count_if(
+        radialBoundaries.begin(), radialBoundaries.end(),
+        [medianBoundary, allowedDeviation](float boundary) {
+          return std::abs(boundary - medianBoundary) <= allowedDeviation;
+        }));
+    const float radialConsistency =
+        static_cast<float>(circularRays) / radialBoundaries.size();
+
+    return radialConsistency >= 0.78f;
   };
 
   // Detect filled circular nodes using the distance transform. The center

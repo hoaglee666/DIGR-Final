@@ -183,6 +183,32 @@ void testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection() {
          "an edge-weight digit and arrowhead must not become extra vertices");
 }
 
+void testRejectsTriangularArrowheadsAsVertices() {
+  cv::Mat image(300, 520, CV_8UC1, cv::Scalar(245));
+
+  // Three arrowheads with different orientations. Their filled interiors
+  // create distance-transform peaks, but none has a circular radial profile.
+  const std::vector<cv::Point> right = {
+      {110, 80}, {72, 56}, {72, 104}};
+  const std::vector<cv::Point> down = {
+      {260, 150}, {236, 112}, {284, 112}};
+  const std::vector<cv::Point> left = {
+      {410, 230}, {448, 206}, {448, 254}};
+  cv::fillConvexPoly(image, right, cv::Scalar(0), cv::LINE_AA);
+  cv::fillConvexPoly(image, down, cv::Scalar(0), cv::LINE_AA);
+  cv::fillConvexPoly(image, left, cv::Scalar(0), cv::LINE_AA);
+
+  VertexDetectionSettings settings;
+  settings.minimumCenterDistance = 24;
+  settings.minimumRadius = 6;
+  settings.maximumRadius = 40;
+  settings.houghAccumulatorThreshold = 18.0;
+
+  const auto candidates = detectVertexCandidates(image, settings);
+  expect(candidates.empty(),
+         "filled triangular arrowheads in different orientations must not become vertices");
+}
+
 void testSortsVerticesInReadingOrder() {
   std::vector<VertexCandidate> vertices = {{{300.0f, 205.0f}, 20.0f},
                                            {{80.0f, 102.0f}, 20.0f},
@@ -362,6 +388,7 @@ int main() {
   testDetectsFilledVerticesConnectedToEdges();
   testRejectsStandaloneRoundDigitsAsVertices();
   testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection();
+  testRejectsTriangularArrowheadsAsVertices();
   testSortsVerticesInReadingOrder();
   testDetectsStraightEdge();
   testRejectsPartialStraightLine();
