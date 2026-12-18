@@ -30,6 +30,62 @@ bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
     });
 }
 
+bool hasCircularVertexEvidence(const cv::Mat& darkMask,
+                               const cv::Point2f& center,
+                               float radius) {
+    const int cx = cvRound(center.x);
+    const int cy = cvRound(center.y);
+    if (radius < 4.0f || cx < 0 || cy < 0 ||
+        cx >= darkMask.cols || cy >= darkMask.rows)
+        return false;
+
+    // A real outlined node has dark pixels around much of its circumference.
+    // A filled node has substantial dark coverage inside its disk. A printed
+    // 6/9 or a short line endpoint normally satisfies neither condition.
+    int ringHits = 0;
+    constexpr int samples = 72;
+    for (int i = 0; i < samples; ++i) {
+        const float angle = 2.0f * static_cast<float>(CV_PI) *
+                            static_cast<float>(i) / samples;
+        bool hit = false;
+        for (float offset : {-2.0f, 0.0f, 2.0f}) {
+            const int x = cvRound(center.x +
+                (radius + offset) * std::cos(angle));
+            const int y = cvRound(center.y +
+                (radius + offset) * std::sin(angle));
+            if (x >= 0 && x < darkMask.cols && y >= 0 && y < darkMask.rows &&
+                darkMask.at<unsigned char>(y, x) != 0) {
+                hit = true;
+                break;
+            }
+        }
+        if (hit) ++ringHits;
+    }
+    const float ringCoverage = static_cast<float>(ringHits) / samples;
+
+    const float innerRadius = radius * 0.55f;
+    int innerPixels = 0;
+    int darkInnerPixels = 0;
+    const int bounds = cvCeil(innerRadius);
+    for (int dy = -bounds; dy <= bounds; ++dy) {
+        for (int dx = -bounds; dx <= bounds; ++dx) {
+            if (static_cast<float>(dx * dx + dy * dy) >
+                innerRadius * innerRadius)
+                continue;
+            const int x = cx + dx;
+            const int y = cy + dy;
+            if (x < 0 || x >= darkMask.cols || y < 0 || y >= darkMask.rows)
+                continue;
+            ++innerPixels;
+            if (darkMask.at<unsigned char>(y, x) != 0) ++darkInnerPixels;
+        }
+    }
+    const float innerFill = innerPixels == 0 ? 0.0f :
+        static_cast<float>(darkInnerPixels) / innerPixels;
+
+    return ringCoverage >= 0.30f || innerFill >= 0.58f;
+}
+
 // Scores a quadratic Bezier path against the distance-to-edge image.
 // The endpoints are trimmed to avoid mistaking the vertex outlines for edges.
 void detectArrowheadsOnEdge(const cv::Mat& gray,
@@ -441,6 +497,13 @@ std::vector<VertexCandidate> detectVertexCandidates(
     if (blurKernel > 1)
         cv::GaussianBlur(gray, gray, cv::Size(blurKernel, blurKernel), 1.2);
 
+    // Build a dark-pixel mask once. Hough circles are good for outlined
+    // vertices, but can miss solid dots and occasionally mistake round digits
+    // (especially 6 and 9) for nodes.
+    cv::Mat darkMask;
+    cv::threshold(gray, darkMask, 0, 255,
+                  cv::THRESH_BINARY_INV | cv::THRESH_OTSU);
+
     std::vector<cv::Vec3f> circles;
     cv::HoughCircles(gray, circles, cv::HOUGH_GRADIENT, 1.2,
                      static_cast<double>(settings.minimumCenterDistance),
@@ -448,9 +511,53 @@ std::vector<VertexCandidate> detectVertexCandidates(
                      settings.houghAccumulatorThreshold,
                      settings.minimumRadius, settings.maximumRadius);
 
-    candidates.reserve(circles.size());
-    for (const cv::Vec3f& circle : circles)
-        candidates.push_back({{circle[0], circle[1]}, circle[2]});
+    candidates.reserve(circles.size() + 16);
+    for (const cv::Vec3f& circle : circles) {
+        const cv::Point2f center(circle[0], circle[1]);
+        if (hasCircularVertexEvidence(darkMask, center, circle[2]))
+            candidates.push_back({center, circle[2]});
+    }
+
+    // Detect filled circular nodes using the distance transform. The center
+    // of a solid disk is farther from the background than any thin line or
+    // ordinary digit stroke, even when graph edges touch the disk.
+    cv::Mat distance;
+    cv::distanceTransform(darkMask, distance, cv::DIST_L2, 5);
+    cv::Mat localMaximum;
+    cv::dilate(distance, localMaximum,
+               cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(7, 7)));
+    const float minimumBlobRadius =
+        std::max(5.0f, settings.minimumRadius * 0.65f);
+    for (int y = 0; y < distance.rows; ++y) {
+        const float* distanceRow = distance.ptr<float>(y);
+        const float* maximumRow = localMaximum.ptr<float>(y);
+        for (int x = 0; x < distance.cols; ++x) {
+            const float radius = distanceRow[x];
+            if (radius < minimumBlobRadius ||
+                radius > settings.maximumRadius ||
+                radius + 0.25f < maximumRow[x])
+                continue;
+
+            const cv::Point2f center(static_cast<float>(x),
+                                     static_cast<float>(y));
+            if (!hasCircularVertexEvidence(darkMask, center, radius))
+                continue;
+
+            bool duplicate = false;
+            for (const VertexCandidate& existing : candidates) {
+                const float mergeDistance =
+                    std::max(6.0f, std::min(existing.radius, radius) * 0.55f);
+                if (cv::norm(center - cv::Point2f(existing.center.x,
+                                                  existing.center.y)) <
+                    mergeDistance) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) candidates.push_back({center, radius});
+        }
+    }
+
     sortVertexCandidatesReadingOrder(candidates);
     return candidates;
 }
