@@ -74,12 +74,12 @@ bool hasCircularVertexEvidence(const cv::Mat &darkMask,
   constexpr int samplesPerQuadrant = samples / 4;
   for (int hits : quadrantHits) {
     const float coverage = static_cast<float>(hits) / samplesPerQuadrant;
-    if (coverage < 0.62f) {
+    if (coverage < 0.45f) {
       allQuadrantsPresent = false;
       break;
     }
   }
-  if (ringCoverage >= 0.74f && allQuadrantsPresent)
+  if (ringCoverage >= 0.64f && allQuadrantsPresent)
     return true;
 
   // Filled-node evidence is only used by the distance-transform detector.
@@ -579,20 +579,47 @@ detectVertexCandidates(const cv::Mat &grayscale,
     };
 
     const float innerCoverage = ringCoverageAt(radius - 2.0f);
-    const float outerCoverage = ringCoverageAt(radius + 3.0f);
-    return innerCoverage >= 0.68f && outerCoverage <= 0.42f;
+    const float outerCoverage = ringCoverageAt(radius + 4.0f);
+    // Hough's radius can land slightly inside the true outline. Allow some
+    // dark pixels outside the estimate because of the ring thickness and
+    // edges that meet the node, while still requiring a clear circular rim.
+    return innerCoverage >= 0.56f && outerCoverage <= 0.62f;
   };
 
   candidates.reserve(circles.size() + 16);
+
+  // HoughCircles can return several slightly different circles for the same
+  // physical node. Keep the larger, better-supported candidate and suppress
+  // nearby detections before adding them to the shared candidate list.
+  auto addUniqueCandidate = [&](const cv::Point2f &center, float radius) {
+    const float mergeDistance = std::max(8.0f, radius * 0.70f);
+    for (VertexCandidate &existing : candidates) {
+      const cv::Point2f existingCenter(existing.center.x, existing.center.y);
+      const float pairDistance =
+          std::max(8.0f, std::min(existing.radius, radius) * 0.70f);
+      if (cv::norm(center - existingCenter) < pairDistance) {
+        // Prefer the candidate with the larger radius estimate. Hough circles
+        // are processed before distance-transform peaks, so this also keeps
+        // the stable outline estimate for hollow vertices.
+        if (radius > existing.radius) {
+          existing.center = {center.x, center.y};
+          existing.radius = radius;
+        }
+        return;
+      }
+    }
+    (void)mergeDistance;
+    VertexCandidate candidate;
+    candidate.center = {center.x, center.y};
+    candidate.radius = radius;
+    candidates.push_back(candidate);
+  };
+
   for (const cv::Vec3f &circle : circles) {
     const cv::Point2f center(circle[0], circle[1]);
     if (hasCircularVertexEvidence(darkMask, center, circle[2], false) &&
-        hasCircularBoundaryProfile(center, circle[2])) {
-      VertexCandidate candidate;
-      candidate.center = {center.x, center.y};
-      candidate.radius = circle[2];
-      candidates.push_back(candidate);
-    }
+        hasCircularBoundaryProfile(center, circle[2]))
+      addUniqueCandidate(center, circle[2]);
   }
 
   auto hasSolidCircularCore = [&](const cv::Point2f &center, float radius) {
@@ -693,22 +720,7 @@ detectVertexCandidates(const cv::Mat &grayscale,
       if (!hasSolidCircularCore(center, radius))
         continue;
 
-      bool duplicate = false;
-      for (const VertexCandidate &existing : candidates) {
-        const float mergeDistance =
-            std::max(10.0f, std::min(existing.radius, radius) * 1.35f);
-        if (cv::norm(center - cv::Point2f(existing.center.x,
-                                          existing.center.y)) < mergeDistance) {
-          duplicate = true;
-          break;
-        }
-      }
-      if (!duplicate) {
-        VertexCandidate candidate;
-        candidate.center = {center.x, center.y};
-        candidate.radius = radius;
-        candidates.push_back(candidate);
-      }
+      addUniqueCandidate(center, radius);
     }
   }
 
