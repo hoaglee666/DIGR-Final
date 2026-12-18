@@ -508,8 +508,12 @@ std::vector<VertexCandidate> detectVertexCandidates(
     candidates.reserve(circles.size() + 16);
     for (const cv::Vec3f& circle : circles) {
         const cv::Point2f center(circle[0], circle[1]);
-        if (hasCircularVertexEvidence(darkMask, center, circle[2]))
-            candidates.push_back({center, circle[2]});
+        if (hasCircularVertexEvidence(darkMask, center, circle[2])) {
+            VertexCandidate candidate;
+            candidate.center = {center.x, center.y};
+            candidate.radius = circle[2];
+            candidates.push_back(candidate);
+        }
     }
 
     // Detect filled circular nodes using the distance transform. The center
@@ -548,7 +552,12 @@ std::vector<VertexCandidate> detectVertexCandidates(
                     break;
                 }
             }
-            if (!duplicate) candidates.push_back({center, radius});
+            if (!duplicate) {
+                VertexCandidate candidate;
+                candidate.center = {center.x, center.y};
+                candidate.radius = radius;
+                candidates.push_back(candidate);
+            }
         }
     }
 
