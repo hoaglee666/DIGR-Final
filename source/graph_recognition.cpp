@@ -184,21 +184,12 @@ std::vector<PrintedNumber> readPrintedNumbers(
     std::vector<PrintedNumber> numbers;
     if (gray.empty()) return numbers;
 
-    // Remove every circular region before OCR. This includes the large
-    // lettered vertices and small filled/circled numeric vertex markers.
-    // A number enclosed by a circle is a vertex label, never an edge weight.
+    // Mask only confirmed vertex candidates. A broad HoughCircles pass
+    // over the whole page also finds rounded digits and curved edge fragments;
+    // masking those circles can erase most of the actual weight labels.
+    // A number inside a reviewed vertex is excluded, while nearby standalone
+    // numbers remain available to OCR.
     cv::Mat textImage = gray.clone();
-    std::vector<cv::Vec3f> circles;
-    cv::HoughCircles(gray, circles, cv::HOUGH_GRADIENT, 1.2, 12.0,
-                     110.0, 22.0, 7, 85);
-    for (const cv::Vec3f& circle : circles) {
-        cv::circle(textImage,
-                   cv::Point(cvRound(circle[0]), cvRound(circle[1])),
-                   cvRound(circle[2]) + 4, cv::Scalar(255), cv::FILLED,
-                   cv::LINE_AA);
-    }
-    // Also mask the reviewed vertex candidates in case a low-contrast or
-    // unusually styled outline was not found by the secondary circle pass.
     for (const VertexCandidate& vertex : vertices) {
         cv::circle(textImage,
                    cv::Point(cvRound(vertex.center.x), cvRound(vertex.center.y)),
@@ -219,7 +210,10 @@ std::vector<PrintedNumber> readPrintedNumbers(
     tesseract::TessBaseAPI ocr;
     if (ocr.Init(nullptr, "eng", tesseract::OEM_LSTM_ONLY) != 0)
         return numbers;
-    ocr.SetPageSegMode(tesseract::PSM_SPARSE_TEXT);
+    // Graph labels are scattered, but in our sample diagrams the sparse-text
+    // mode often returns empty or zero-confidence boxes. Single-block mode
+    // consistently reads the isolated numeric labels after vertex masking.
+    ocr.SetPageSegMode(tesseract::PSM_SINGLE_BLOCK);
     ocr.SetVariable("tessedit_char_whitelist", "0123456789");
     ocr.SetVariable("classify_bln_numeric_mode", "1");
     ocr.SetImage(enhanced.data, enhanced.cols, enhanced.rows, 1,
