@@ -163,7 +163,7 @@ void testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection() {
          "the right hollow vertex must survive an arrowhead at its edge");
   if (candidates.size() != 2) {
     std::cerr << "DEBUG: expected exactly 2 vertices, got "
-              << candidates.size() << '\\n';
+              << candidates.size() << '\n';
     for (std::size_t i = 0; i < candidates.size(); ++i) {
       const VertexCandidate &candidate = candidates[i];
       const float digitDistance =
@@ -176,7 +176,7 @@ void testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection() {
                 << candidate.center.x << ", " << candidate.center.y
                 << "), radius=" << candidate.radius
                 << ", distance-to-weight-digit=" << digitDistance
-                << ", distance-to-arrowhead=" << arrowDistance << '\\n';
+                << ", distance-to-arrowhead=" << arrowDistance << '\n';
     }
   }
   expect(candidates.size() == 2,
@@ -207,12 +207,12 @@ void testRejectsTriangularArrowheadsAsVertices() {
   const auto candidates = detectVertexCandidates(image, settings);
   if (!candidates.empty()) {
     std::cerr << "DEBUG: triangular-arrowhead candidates: "
-              << candidates.size() << '\\n';
+              << candidates.size() << '\n';
     for (std::size_t i = 0; i < candidates.size(); ++i) {
       const VertexCandidate &candidate = candidates[i];
       std::cerr << "  candidate[" << i << "]: center=("
                 << candidate.center.x << ", " << candidate.center.y
-                << "), radius=" << candidate.radius << '\\n';
+                << "), radius=" << candidate.radius << '\n';
     }
   }
   expect(candidates.empty(),
