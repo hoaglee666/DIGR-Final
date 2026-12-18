@@ -580,7 +580,9 @@ detectVertexCandidates(const cv::Mat &grayscale,
 
     // HoughCircles often estimates a radius a few pixels inside the
     // visible stroke. Sample just outside that estimate to verify the rim.
-    const float innerCoverage = ringCoverageAt(radius + 2.0f);
+    const float innerCoverage =
+        std::max(ringCoverageAt(radius - 2.0f),
+                 ringCoverageAt(radius + 2.0f));
 
     // A genuine circle should have clear background beyond its rim. A 6/9
     // can have a convincing inner loop, but its attached tail creates an

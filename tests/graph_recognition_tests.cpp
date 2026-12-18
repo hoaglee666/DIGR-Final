@@ -129,6 +129,42 @@ void testRejectsStandaloneRoundDigitsAsVertices() {
   }
 }
 
+void testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection() {
+  cv::Mat image(260, 500, CV_8UC1, cv::Scalar(245));
+  cv::circle(image, {60, 130}, 20, cv::Scalar(0), 3, cv::LINE_AA);
+  cv::circle(image, {440, 130}, 20, cv::Scalar(0), 3, cv::LINE_AA);
+  cv::line(image, {80, 130}, {420, 130}, cv::Scalar(0), 3, cv::LINE_AA);
+
+  // Make the weight digit large enough to generate a Hough-circle candidate
+  // before geometric validation. It must still not become a graph vertex.
+  cv::putText(image, "6", {245, 120}, cv::FONT_HERSHEY_SIMPLEX, 1.4,
+              cv::Scalar(0), 2, cv::LINE_AA);
+  const std::vector<cv::Point> arrow = {
+      {420, 130}, {390, 112}, {390, 148}};
+  cv::fillConvexPoly(image, arrow, cv::Scalar(0), cv::LINE_AA);
+
+  VertexDetectionSettings settings;
+  settings.minimumCenterDistance = 60;
+  settings.minimumRadius = 10;
+  settings.maximumRadius = 60;
+  settings.houghAccumulatorThreshold = 32.0;
+
+  const auto candidates = detectVertexCandidates(image, settings);
+  const auto near = [&candidates](float x, float y) {
+    return std::any_of(candidates.begin(), candidates.end(),
+                       [x, y](const VertexCandidate &candidate) {
+                         return std::hypot(candidate.center.x - x,
+                                           candidate.center.y - y) < 9.0f;
+                       });
+  };
+  expect(near(60.0f, 130.0f),
+         "the left hollow vertex must survive a connected edge");
+  expect(near(440.0f, 130.0f),
+         "the right hollow vertex must survive an arrowhead at its edge");
+  expect(candidates.size() == 2,
+         "an edge-weight digit and arrowhead must not become extra vertices");
+}
+
 void testSortsVerticesInReadingOrder() {
   std::vector<VertexCandidate> vertices = {{{300.0f, 205.0f}, 20.0f},
                                            {{80.0f, 102.0f}, 20.0f},
@@ -307,6 +343,7 @@ int main() {
   testDetectsHollowVertexWithLetterAndConnectedEdge();
   testDetectsFilledVerticesConnectedToEdges();
   testRejectsStandaloneRoundDigitsAsVertices();
+  testIgnoresWeightDigitsAndArrowheadsDuringVertexDetection();
   testSortsVerticesInReadingOrder();
   testDetectsStraightEdge();
   testRejectsPartialStraightLine();
