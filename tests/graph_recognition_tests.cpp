@@ -54,6 +54,55 @@ void testDetectsCircularVertices() {
     expect(foundSecond, "the second circle center should be close to its source");
 }
 
+void testDetectsFilledVerticesConnectedToEdges() {
+    cv::Mat image(260, 420, CV_8UC1, cv::Scalar(245));
+    // Solid nodes with edge shafts touching their boundaries.
+    cv::circle(image, {65, 130}, 13, cv::Scalar(0), cv::FILLED, cv::LINE_AA);
+    cv::circle(image, {355, 130}, 13, cv::Scalar(0), cv::FILLED, cv::LINE_AA);
+    cv::line(image, {78, 130}, {342, 130}, cv::Scalar(0), 3, cv::LINE_AA);
+
+    VertexDetectionSettings settings;
+    settings.minimumCenterDistance = 45;
+    settings.minimumRadius = 8;
+    settings.maximumRadius = 28;
+    settings.houghAccumulatorThreshold = 24.0;
+
+    const auto candidates = detectVertexCandidates(image, settings);
+    const auto near = [&candidates](float x) {
+        return std::any_of(candidates.begin(), candidates.end(),
+            [x](const VertexCandidate& candidate) {
+                return std::hypot(candidate.center.x - x,
+                                  candidate.center.y - 130.0f) < 7.0f;
+            });
+    };
+    expect(near(65.0f), "a filled left vertex should be detected");
+    expect(near(355.0f), "a filled right vertex should be detected");
+}
+
+void testRejectsStandaloneRoundDigitsAsVertices() {
+    cv::Mat image(220, 420, CV_8UC1, cv::Scalar(245));
+    cv::putText(image, "6", {95, 120}, cv::FONT_HERSHEY_SIMPLEX,
+                2.2, cv::Scalar(0), 4, cv::LINE_AA);
+    cv::putText(image, "9", {285, 120}, cv::FONT_HERSHEY_SIMPLEX,
+                2.2, cv::Scalar(0), 4, cv::LINE_AA);
+
+    VertexDetectionSettings settings;
+    settings.minimumCenterDistance = 25;
+    settings.minimumRadius = 8;
+    settings.maximumRadius = 35;
+    settings.houghAccumulatorThreshold = 18.0;
+
+    const auto candidates = detectVertexCandidates(image, settings);
+    for (const auto& candidate : candidates) {
+        expect(std::hypot(candidate.center.x - 105.0f,
+                          candidate.center.y - 95.0f) > 13.0f,
+               "a standalone 6 must not be classified as a vertex");
+        expect(std::hypot(candidate.center.x - 295.0f,
+                          candidate.center.y - 95.0f) > 13.0f,
+               "a standalone 9 must not be classified as a vertex");
+    }
+}
+
 void testSortsVerticesInReadingOrder() {
     std::vector<VertexCandidate> vertices = {
         {{300.0f, 205.0f}, 20.0f},
@@ -229,6 +278,8 @@ void testRejectsInvalidInput() {
 
 int main() {
     testDetectsCircularVertices();
+    testDetectsFilledVerticesConnectedToEdges();
+    testRejectsStandaloneRoundDigitsAsVertices();
     testSortsVerticesInReadingOrder();
     testDetectsStraightEdge();
     testRejectsPartialStraightLine();
