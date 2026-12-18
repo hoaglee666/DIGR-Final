@@ -769,7 +769,7 @@ detectVertexCandidates(const cv::Mat &grayscale,
     const float radialConsistency =
         static_cast<float>(circularRays) / radialBoundaries.size();
 
-    return radialConsistency >= 0.78f;
+    return radialConsistency >= 0.90f;
   };
 
   // Detect filled circular nodes using the distance transform. The center

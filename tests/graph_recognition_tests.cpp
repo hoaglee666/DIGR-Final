@@ -205,6 +205,16 @@ void testRejectsTriangularArrowheadsAsVertices() {
   settings.houghAccumulatorThreshold = 18.0;
 
   const auto candidates = detectVertexCandidates(image, settings);
+  if (!candidates.empty()) {
+    std::cerr << "DEBUG: triangular-arrowhead candidates: "
+              << candidates.size() << '\\n';
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+      const VertexCandidate &candidate = candidates[i];
+      std::cerr << "  candidate[" << i << "]: center=("
+                << candidate.center.x << ", " << candidate.center.y
+                << "), radius=" << candidate.radius << '\\n';
+    }
+  }
   expect(candidates.empty(),
          "filled triangular arrowheads in different orientations must not become vertices");
 }
