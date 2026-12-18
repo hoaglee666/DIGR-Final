@@ -32,17 +32,19 @@ bool hasEdge(const std::vector<EdgeCandidate>& edges, int u, int v) {
 
 bool hasCircularVertexEvidence(const cv::Mat& darkMask,
                                const cv::Point2f& center,
-                               float radius) {
+                               float radius,
+                               bool allowFilledNode = true) {
     const int cx = cvRound(center.x);
     const int cy = cvRound(center.y);
     if (radius < 4.0f || cx < 0 || cy < 0 ||
         cx >= darkMask.cols || cy >= darkMask.rows)
         return false;
 
-    // A real outlined node has dark pixels around much of its circumference.
-    // A filled node has substantial dark coverage inside its disk. A printed
-    // 6/9 or a short line endpoint normally satisfies neither condition.
+    // Outlined vertices must have a reasonably complete ring in every
+    // quadrant. This is stricter than the previous single total-coverage
+    // threshold, which allowed the bowls of printed 6/9 glyphs to pass.
     int ringHits = 0;
+    int quadrantHits[4] = {0, 0, 0, 0};
     constexpr int samples = 72;
     for (int i = 0; i < samples; ++i) {
         const float angle = 2.0f * static_cast<float>(CV_PI) *
@@ -59,9 +61,30 @@ bool hasCircularVertexEvidence(const cv::Mat& darkMask,
                 break;
             }
         }
-        if (hit) ++ringHits;
+        if (hit) {
+            ++ringHits;
+            const int quadrant = std::min(3, i / (samples / 4));
+            ++quadrantHits[quadrant];
+        }
     }
+
     const float ringCoverage = static_cast<float>(ringHits) / samples;
+    bool allQuadrantsPresent = true;
+    constexpr int samplesPerQuadrant = samples / 4;
+    for (int hits : quadrantHits) {
+        const float coverage =
+            static_cast<float>(hits) / samplesPerQuadrant;
+        if (coverage < 0.52f) {
+            allQuadrantsPresent = false;
+            break;
+        }
+    }
+    if (ringCoverage >= 0.62f && allQuadrantsPresent)
+        return true;
+
+    // Filled-node evidence is only used by the distance-transform detector.
+    // Do not let a dense digit glyph inside a Hough circle qualify as a node.
+    if (!allowFilledNode) return false;
 
     const float innerRadius = radius * 0.55f;
     int innerPixels = 0;
@@ -83,7 +106,7 @@ bool hasCircularVertexEvidence(const cv::Mat& darkMask,
     const float innerFill = innerPixels == 0 ? 0.0f :
         static_cast<float>(darkInnerPixels) / innerPixels;
 
-    return ringCoverage >= 0.30f || innerFill >= 0.58f;
+    return innerFill >= 0.70f;
 }
 
 // Scores a quadratic Bezier path against the distance-to-edge image.
@@ -508,7 +531,7 @@ std::vector<VertexCandidate> detectVertexCandidates(
     candidates.reserve(circles.size() + 16);
     for (const cv::Vec3f& circle : circles) {
         const cv::Point2f center(circle[0], circle[1]);
-        if (hasCircularVertexEvidence(darkMask, center, circle[2])) {
+        if (hasCircularVertexEvidence(darkMask, center, circle[2], false)) {
             VertexCandidate candidate;
             candidate.center = {center.x, center.y};
             candidate.radius = circle[2];
