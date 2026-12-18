@@ -74,12 +74,12 @@ bool hasCircularVertexEvidence(const cv::Mat &darkMask,
   constexpr int samplesPerQuadrant = samples / 4;
   for (int hits : quadrantHits) {
     const float coverage = static_cast<float>(hits) / samplesPerQuadrant;
-    if (coverage < 0.70f) {
+    if (coverage < 0.80f) {
       allQuadrantsPresent = false;
       break;
     }
   }
-  if (ringCoverage >= 0.70f && allQuadrantsPresent)
+  if (ringCoverage >= 0.82f && allQuadrantsPresent)
     return true;
 
   // Filled-node evidence is only used by the distance-transform detector.
