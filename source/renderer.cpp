@@ -420,6 +420,29 @@ void shutdownRenderer() {
   customInterfaceFontLoaded = false;
 }
 
+// Draw in screen coordinates after EndMode2D so the pointer stays a
+// consistent size even when the UI camera is scaled for a resized window.
+void drawMouseCursorOverlay() {
+  const Vector2 mouse = GetMousePosition();
+  constexpr float arm = 17.0f;
+  constexpr float gap = 5.0f;
+
+  // Dark under-strokes keep the pointer visible over both bright images and
+  // the application's dark canvas; white inner strokes provide contrast.
+  DrawLineEx({mouse.x - arm, mouse.y}, {mouse.x - gap, mouse.y}, 4.5f, BLACK);
+  DrawLineEx({mouse.x + gap, mouse.y}, {mouse.x + arm, mouse.y}, 4.5f, BLACK);
+  DrawLineEx({mouse.x, mouse.y - arm}, {mouse.x, mouse.y - gap}, 4.5f, BLACK);
+  DrawLineEx({mouse.x, mouse.y + gap}, {mouse.x, mouse.y + arm}, 4.5f, BLACK);
+
+  DrawLineEx({mouse.x - arm, mouse.y}, {mouse.x - gap, mouse.y}, 2.0f, RAYWHITE);
+  DrawLineEx({mouse.x + gap, mouse.y}, {mouse.x + arm, mouse.y}, 2.0f, RAYWHITE);
+  DrawLineEx({mouse.x, mouse.y - arm}, {mouse.x, mouse.y - gap}, 2.0f, RAYWHITE);
+  DrawLineEx({mouse.x, mouse.y + gap}, {mouse.x, mouse.y + arm}, 2.0f, RAYWHITE);
+
+  DrawCircleV(mouse, 5.0f, BLACK);
+  DrawCircleV(mouse, 3.0f, Color{255, 190, 64, 255});
+}
+
 void drawInterface(const GraphApp &graph, const EditorState &editor,
                    const PlaybackState &playback) {
   ClearBackground(BG);
