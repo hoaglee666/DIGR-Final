@@ -61,4 +61,14 @@ std::vector<EdgeCandidate>
 detectEdgeCandidates(const cv::Mat &grayscale,
                      const std::vector<VertexCandidate> &vertices);
 
+// Arrowhead interpretation is a separate pass over existing edge candidates.
+void detectEdgeDirections(const cv::Mat &grayscale,
+                          const std::vector<VertexCandidate> &vertices,
+                          std::vector<EdgeCandidate> &edges);
+
+// Optional numeric OCR assigns weights to existing edges; it cannot create edges.
+void detectEdgeWeights(const cv::Mat &grayscale,
+                       const std::vector<VertexCandidate> &vertices,
+                       std::vector<EdgeCandidate> &edges);
+
 #endif

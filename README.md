@@ -267,6 +267,24 @@ The CMake build now includes `graph_recognition_tests`, which checks circular
 vertex detection, straight and broad curved edge detection, disconnected marks, and
 invalid input handling.
 
+### Recognition stages
+
+Recognition is divided into independent passes:
+
+1. **Vertices (V):** detect circular geometry only. Interior letters are
+   allowed; standalone text, edge shafts, arrowheads, and weight labels are
+   not interpreted as vertices.
+2. **Edges (E):** find straight and curved connections between reviewed
+   vertices. This stage determines topology only (which vertices connect).
+3. **Direction:** inspect only existing edge corridors for arrowheads.
+4. **Weights:** run optional numeric OCR and associate labels with existing
+   edges. OCR cannot create vertices or connections. Without Tesseract,
+   weights retain the default value of 1.
+
+The separation is intentional: vertex detection does not run OCR or inspect
+arrowheads, and edge topology does not depend on direction or weight recognition.
+Each result remains reviewable before it is imported.
+
 ### Vertex and edge review workflow
 
 After importing the reference image, press **V** to detect circular vertex

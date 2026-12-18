@@ -736,7 +736,11 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
         if (vertices.size() != graph.nodes.size()) {
           setEditorStatus(editor, "Could not map every graph vertex onto the reference image.");
         } else {
+          // Run independent passes: topology first, then arrow direction,
+          // then optional numeric OCR. Later stages cannot invent edges.
           editor.edgeCandidates = detectEdgeCandidates(processed, vertices);
+          detectEdgeDirections(processed, vertices, editor.edgeCandidates);
+          detectEdgeWeights(processed, vertices, editor.edgeCandidates);
           editor.reviewingEdgeCandidates = true;
           setEditorStatus(editor, "Review orange edge suggestions: click a line to remove it, Enter imports, Esc cancels.");
         }

@@ -578,13 +578,42 @@ detectVertexCandidates(const cv::Mat &grayscale,
       return static_cast<float>(hits) / samples;
     };
 
-    const float innerCoverage = ringCoverageAt(radius - 2.0f);
-    const float outerCoverage =
-        ringCoverageAt(radius + std::max(5.0f, radius * 0.25f));
-    // Hough's radius can land inside the true outline. Sample farther beyond
-    // the estimated circle so the outer check measures the background, not
-    // the ring thickness itself. A few connected edge pixels are acceptable.
-    return innerCoverage >= 0.56f && outerCoverage <= 0.48f;
+    // HoughCircles often estimates a radius a few pixels inside the
+    // visible stroke. Sample just outside that estimate to verify the rim.
+    const float innerCoverage = ringCoverageAt(radius + 2.0f);
+
+    // A genuine circle should have clear background beyond its rim. A 6/9
+    // can have a convincing inner loop, but its attached tail creates an
+    // asymmetric extension. Check the outer annulus by quadrant so a short
+    // connected graph edge is tolerated while a digit's tail is rejected.
+    const float outerRadius = radius + std::max(8.0f, radius * 0.40f);
+    const float outerCoverage = ringCoverageAt(outerRadius);
+    float maximumOuterQuadrantCoverage = 0.0f;
+    constexpr int samples = 72;
+    constexpr int samplesPerQuadrant = samples / 4;
+    for (int quadrant = 0; quadrant < 4; ++quadrant) {
+      int hits = 0;
+      for (int sample = 0; sample < samplesPerQuadrant; ++sample) {
+        const int i = quadrant * samplesPerQuadrant + sample;
+        const float angle = 2.0f * static_cast<float>(CV_PI) * i / samples;
+        bool dark = false;
+        for (float offset : {-1.0f, 0.0f, 1.0f}) {
+          const int x = cvRound(center.x + (outerRadius + offset) * std::cos(angle));
+          const int y = cvRound(center.y + (outerRadius + offset) * std::sin(angle));
+          if (x >= 0 && x < darkMask.cols && y >= 0 && y < darkMask.rows &&
+              darkMask.at<unsigned char>(y, x) != 0) {
+            dark = true;
+            break;
+          }
+        }
+        if (dark) ++hits;
+      }
+      maximumOuterQuadrantCoverage =
+          std::max(maximumOuterQuadrantCoverage,
+                   static_cast<float>(hits) / samplesPerQuadrant);
+    }
+    return innerCoverage >= 0.56f && outerCoverage <= 0.30f &&
+           maximumOuterQuadrantCoverage <= 0.22f;
   };
 
   candidates.reserve(circles.size() + 16);
@@ -872,18 +901,25 @@ detectEdgeCandidates(const cv::Mat &grayscale,
     }
   }
 
-  // Enrich each topological connection with direction and optional OCR weight.
-  for (EdgeCandidate &candidate : candidates) {
-    const cv::Point2f a(vertices[candidate.u].center.x,
-                        vertices[candidate.u].center.y);
-    const cv::Point2f b(vertices[candidate.v].center.x,
-                        vertices[candidate.v].center.y);
-    const cv::Point2f delta = b - a;
-    const float length = cv::norm(delta);
-    if (length < 1.0f)
-      continue;
-    bool arrowAtU = false;
-    bool arrowAtV = false;
+  // Topology is established independently from direction and weight.
+  return candidates;
+}
+
+void detectEdgeDirections(const cv::Mat &grayscale,
+                          const std::vector<VertexCandidate> &vertices,
+                          std::vector<EdgeCandidate> &edges) {
+  cv::Mat gray;
+  if (!toGrayscale(grayscale, gray)) return;
+
+  for (EdgeCandidate &candidate : edges) {
+    if (candidate.u < 0 || candidate.v < 0 ||
+        candidate.u >= static_cast<int>(vertices.size()) ||
+        candidate.v >= static_cast<int>(vertices.size()) ||
+        candidate.u == candidate.v) continue;
+    const cv::Point2f a(vertices[candidate.u].center.x, vertices[candidate.u].center.y);
+    const cv::Point2f b(vertices[candidate.v].center.x, vertices[candidate.v].center.y);
+    if (cv::norm(b - a) < 1.0f) continue;
+    bool arrowAtU = false, arrowAtV = false;
     detectArrowheadsOnEdge(gray, a, b, vertices[candidate.u].radius,
                            vertices[candidate.v].radius, arrowAtU, arrowAtV);
     candidate.directed = arrowAtU || arrowAtV;
@@ -891,10 +927,17 @@ detectEdgeCandidates(const cv::Mat &grayscale,
     candidate.bidirectional = arrowAtU && arrowAtV;
     candidate.directionConfidence = candidate.directed ? 0.82f : 0.0f;
   }
+}
 
+void detectEdgeWeights(const cv::Mat &grayscale,
+                       const std::vector<VertexCandidate> &vertices,
+                       std::vector<EdgeCandidate> &edges) {
 #ifdef DIGR_HAS_TESSERACT
-  assignPrintedWeights(gray, vertices, candidates);
+  cv::Mat gray;
+  if (toGrayscale(grayscale, gray)) assignPrintedWeights(gray, vertices, edges);
+#else
+  (void)grayscale;
+  (void)vertices;
+  (void)edges;
 #endif
-
-  return candidates;
 }

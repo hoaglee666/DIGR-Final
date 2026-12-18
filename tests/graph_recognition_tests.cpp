@@ -119,22 +119,13 @@ void testRejectsStandaloneRoundDigitsAsVertices() {
   settings.houghAccumulatorThreshold = 18.0;
 
   const auto candidates = detectVertexCandidates(image, settings);
-  std::cout << "\n--- Standalone digit detection debug ---\n";
-
   for (const auto &candidate : candidates) {
-    std::cout << "Candidate: x=" << candidate.center.x
-              << ", y=" << candidate.center.y << ", radius=" << candidate.radius
-              << '\n';
-  }
-
-  std::cout << "Total candidates: " << candidates.size() << '\n';
-  for (const auto &candidate : candidates) {
-    expect(std::hypot(candidate.center.x - 105.0f, candidate.center.y - 95.0f) >
-               13.0f,
-           "a standalone 6 must not be classified as a vertex");
-    expect(std::hypot(candidate.center.x - 295.0f, candidate.center.y - 95.0f) >
-               13.0f,
-           "a standalone 9 must not be classified as a vertex");
+    expect(std::hypot(candidate.center.x - 105.0f,
+                      candidate.center.y - 95.0f) > 25.0f,
+           "a standalone 6, including an off-center loop fit, must not be a vertex");
+    expect(std::hypot(candidate.center.x - 295.0f,
+                      candidate.center.y - 95.0f) > 25.0f,
+           "a standalone 9, including an off-center loop fit, must not be a vertex");
   }
 }
 
@@ -242,10 +233,17 @@ void testDetectsArrowheadDirection() {
   const std::vector<cv::Point> arrow = {{255, 120}, {225, 102}, {225, 138}};
   cv::fillConvexPoly(image, arrow, cv::Scalar(0), cv::LINE_AA);
 
-  const auto edges = detectEdgeCandidates(image, horizontalVertices());
+  auto edges = detectEdgeCandidates(image, horizontalVertices());
   expect(edges.size() == 1, "arrowed connection should remain one edge");
   if (!edges.empty()) {
-    expect(edges[0].directed, "an arrowhead should mark the edge as directed");
+    expect(!edges[0].directed,
+           "topology detection alone must not interpret arrowheads");
+    expect(edges[0].weight == 1 && edges[0].weightConfidence == 0.0f,
+           "topology detection alone must not interpret edge-weight text");
+  }
+  detectEdgeDirections(image, horizontalVertices(), edges);
+  if (!edges.empty()) {
+    expect(edges[0].directed, "the direction stage should detect the arrowhead");
     expect(!edges[0].reversed, "right-pointing arrow should point from u to v");
   }
 }
@@ -261,7 +259,8 @@ void testIgnoresArrowheadNearEndpointRing() {
   const std::vector<cv::Point> nearbyMark = {{86, 120}, {105, 105}, {105, 135}};
   cv::fillConvexPoly(image, nearbyMark, cv::Scalar(0), cv::LINE_AA);
 
-  const auto edges = detectEdgeCandidates(image, horizontalVertices());
+  auto edges = detectEdgeCandidates(image, horizontalVertices());
+  detectEdgeDirections(image, horizontalVertices(), edges);
   expect(edges.size() == 1, "endpoint-noise test should keep one edge");
   if (!edges.empty()) {
     expect(edges[0].directed, "the real arrowhead should remain detected");
