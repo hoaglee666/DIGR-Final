@@ -579,11 +579,12 @@ detectVertexCandidates(const cv::Mat &grayscale,
     };
 
     const float innerCoverage = ringCoverageAt(radius - 2.0f);
-    const float outerCoverage = ringCoverageAt(radius + 4.0f);
-    // Hough's radius can land slightly inside the true outline. Allow some
-    // dark pixels outside the estimate because of the ring thickness and
-    // edges that meet the node, while still requiring a clear circular rim.
-    return innerCoverage >= 0.56f && outerCoverage <= 0.62f;
+    const float outerCoverage =
+        ringCoverageAt(radius + std::max(5.0f, radius * 0.25f));
+    // Hough's radius can land inside the true outline. Sample farther beyond
+    // the estimated circle so the outer check measures the background, not
+    // the ring thickness itself. A few connected edge pixels are acceptable.
+    return innerCoverage >= 0.56f && outerCoverage <= 0.48f;
   };
 
   candidates.reserve(circles.size() + 16);
@@ -592,7 +593,6 @@ detectVertexCandidates(const cv::Mat &grayscale,
   // physical node. Keep the larger, better-supported candidate and suppress
   // nearby detections before adding them to the shared candidate list.
   auto addUniqueCandidate = [&](const cv::Point2f &center, float radius) {
-    const float mergeDistance = std::max(8.0f, radius * 0.70f);
     for (VertexCandidate &existing : candidates) {
       const cv::Point2f existingCenter(existing.center.x, existing.center.y);
       const float pairDistance =
@@ -608,7 +608,6 @@ detectVertexCandidates(const cv::Mat &grayscale,
         return;
       }
     }
-    (void)mergeDistance;
     VertexCandidate candidate;
     candidate.center = {center.x, center.y};
     candidate.radius = radius;
