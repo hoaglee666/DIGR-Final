@@ -547,10 +547,47 @@ detectVertexCandidates(const cv::Mat &grayscale,
                    settings.houghAccumulatorThreshold, settings.minimumRadius,
                    settings.maximumRadius);
 
+  // HoughCircles can fit the inside of a printed digit's bowl instead of
+  // the actual outer boundary. A real outlined node has dark pixels just
+  // inside its detected radius and a clear background just outside it.
+  // Checking both sides rejects the shifted 9-bowl fit that passes a simple
+  // ring-coverage test.
+  auto hasCircularBoundaryProfile = [&](const cv::Point2f &center,
+                                        float radius) {
+    auto ringCoverageAt = [&](float sampleRadius) {
+      int hits = 0;
+      constexpr int samples = 72;
+      for (int i = 0; i < samples; ++i) {
+        const float angle =
+            2.0f * static_cast<float>(CV_PI) * i / samples;
+        bool dark = false;
+        for (float offset : {-1.0f, 0.0f, 1.0f}) {
+          const int x = cvRound(center.x + (sampleRadius + offset) *
+                                                std::cos(angle));
+          const int y = cvRound(center.y + (sampleRadius + offset) *
+                                                std::sin(angle));
+          if (x >= 0 && x < darkMask.cols && y >= 0 && y < darkMask.rows &&
+              darkMask.at<unsigned char>(y, x) != 0) {
+            dark = true;
+            break;
+          }
+        }
+        if (dark)
+          ++hits;
+      }
+      return static_cast<float>(hits) / samples;
+    };
+
+    const float innerCoverage = ringCoverageAt(radius - 2.0f);
+    const float outerCoverage = ringCoverageAt(radius + 3.0f);
+    return innerCoverage >= 0.70f && outerCoverage <= 0.35f;
+  };
+
   candidates.reserve(circles.size() + 16);
   for (const cv::Vec3f &circle : circles) {
     const cv::Point2f center(circle[0], circle[1]);
-    if (hasCircularVertexEvidence(darkMask, center, circle[2], false)) {
+    if (hasCircularVertexEvidence(darkMask, center, circle[2], false) &&
+        hasCircularBoundaryProfile(center, circle[2])) {
       VertexCandidate candidate;
       candidate.center = {center.x, center.y};
       candidate.radius = circle[2];
