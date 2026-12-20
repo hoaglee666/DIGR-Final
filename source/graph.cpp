@@ -9,13 +9,15 @@
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
-constexpr Color EDGE_DEFAULT = {145, 164, 187, 255};
-constexpr Color NODE_FILL = {54, 76, 103, 255};
-constexpr Color NODE_OUTLINE = {135, 159, 190, 255};
+constexpr Color EDGE_DEFAULT = {104, 126, 156, 200};
+constexpr Color NODE_FILL = {44, 62, 88, 255};
+constexpr Color NODE_OUTLINE = {132, 162, 201, 255};
 constexpr Color SOURCE_FILL = {35, 176, 125, 255};
+constexpr Color SOURCE_OUTLINE = {115, 232, 185, 255};
 constexpr Color TARGET_FILL = {224, 92, 112, 255};
-constexpr Color WEIGHT_BG = {31, 43, 59, 255};
-constexpr Color TEXT_PRIMARY = {239, 245, 255, 255};
+constexpr Color TARGET_OUTLINE = {250, 155, 168, 255};
+constexpr Color WEIGHT_BG = {21, 31, 46, 255};
+constexpr Color TEXT_PRIMARY = {241, 246, 255, 255};
 
 bool isValidNodeIndex(const GraphApp& graph, int index) {
     return index >= 0 && index < static_cast<int>(graph.nodes.size());
@@ -221,7 +223,8 @@ bool GraphApp::generateRandomGraph(int requestedVertexCount,
     int edgeCount = requestedEdgeCount;
 
     if (chooseVertexCount && chooseEdgeCount) {
-        // Preserve the original defaults and random selection behavior.
+        // Choose a readable random vertex count and a sparse, easy-to-follow
+        // edge count (roughly n-1 up to ~1.6*n) instead of dense spiderwebs.
         std::uniform_int_distribution<int> countDistribution(5, MAX_VERTICES);
         vertexCount = countDistribution(rng);
         std::uniform_int_distribution<int> modeDistribution(0, 1);
@@ -229,8 +232,11 @@ bool GraphApp::generateRandomGraph(int requestedVertexCount,
         const int maximumEdges = std::min(
             MAX_EDGES, directed ? vertexCount * (vertexCount - 1)
                                 : vertexCount * (vertexCount - 1) / 2);
+        const int recommendedMaxEdges = std::min(
+            maximumEdges,
+            std::max(vertexCount + 2, static_cast<int>(vertexCount * 1.6f)));
         std::uniform_int_distribution<int> edgeCountDistribution(
-            vertexCount - 1, maximumEdges);
+            vertexCount - 1, recommendedMaxEdges);
         edgeCount = edgeCountDistribution(rng);
     } else if (chooseEdgeCount) {
         vertexCount = requestedVertexCount;
@@ -243,8 +249,11 @@ bool GraphApp::generateRandomGraph(int requestedVertexCount,
             if (error) *error = "This vertex count cannot support a connected graph within the edge limit.";
             return false;
         }
+        const int recommendedMaxEdges = std::min(
+            maximumEdges,
+            std::max(vertexCount + 2, static_cast<int>(vertexCount * 1.6f)));
         std::uniform_int_distribution<int> edgeCountDistribution(
-            vertexCount - 1, maximumEdges);
+            vertexCount - 1, recommendedMaxEdges);
         edgeCount = edgeCountDistribution(rng);
     } else if (chooseVertexCount) {
         // Keep the existing random vertex range (5-50), but only choose
@@ -365,19 +374,12 @@ bool GraphApp::generateRandomGraph(int requestedVertexCount,
 void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
     for (std::size_t edgeIndex = 0; edgeIndex < edges.size(); ++edgeIndex) {
         const Edge& edge = edges[edgeIndex];
-        const Color fromColor = nodes[edge.u].color.a == 0
-            ? ColorFromHSV(std::fmod(edge.u * 137.507764f, 360.0f), 0.62f, 0.96f)
-            : nodes[edge.u].color;
-        const Color toColor = nodes[edge.v].color.a == 0
-            ? ColorFromHSV(std::fmod(edge.v * 137.507764f, 360.0f), 0.62f, 0.96f)
-            : nodes[edge.v].color;
-        const Color mixedEdgeColor = {
-            static_cast<unsigned char>((fromColor.r + toColor.r) / 2),
-            static_cast<unsigned char>((fromColor.g + toColor.g) / 2),
-            static_cast<unsigned char>((fromColor.b + toColor.b) / 2), 220};
-        const Color edgeColor = edgeIndex < edgeColors.size() &&
-            edgeColors[edgeIndex].a != 0
-                ? edgeColors[edgeIndex] : mixedEdgeColor;
+        const bool hasHighlightColor = edgeIndex < edgeColors.size() &&
+            edgeColors[edgeIndex].a != 0;
+        const Color edgeColor = hasHighlightColor
+            ? edgeColors[edgeIndex] : EDGE_DEFAULT;
+        const bool isStrongEdge = hasHighlightColor && edgeColor.a >= 200;
+        const float lineWidth = isStrongEdge ? 4.5f : 2.5f;
         const Node& from = nodes[edge.u];
         const Node& to = nodes[edge.v];
         Vector2 direction = {to.pos.x - from.pos.x, to.pos.y - from.pos.y};
@@ -401,17 +403,17 @@ void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
                     arrowEnd.x - arrowDirection.x * 1.5f,
                     arrowEnd.y - arrowDirection.y * 1.5f};
                 const Vector2 arrowBase = {
-                    arrowTip.x - arrowDirection.x * 12.0f,
-                    arrowTip.y - arrowDirection.y * 12.0f};
+                    arrowTip.x - arrowDirection.x * 13.0f,
+                    arrowTip.y - arrowDirection.y * 13.0f};
                 const Vector2 perpendicular = {-arrowDirection.y,
                                                 arrowDirection.x};
-                const Vector2 left = {arrowBase.x + perpendicular.x * 6.0f,
-                                      arrowBase.y + perpendicular.y * 6.0f};
-                const Vector2 right = {arrowBase.x - perpendicular.x * 6.0f,
-                                       arrowBase.y - perpendicular.y * 6.0f};
-                DrawLineEx(arrowStart, arrowBase, 3.0f, edgeColor);
-                DrawLineEx(arrowTip, left, 3.0f, edgeColor);
-                DrawLineEx(arrowTip, right, 3.0f, edgeColor);
+                const Vector2 left = {arrowBase.x + perpendicular.x * 6.5f,
+                                      arrowBase.y + perpendicular.y * 6.5f};
+                const Vector2 right = {arrowBase.x - perpendicular.x * 6.5f,
+                                       arrowBase.y - perpendicular.y * 6.5f};
+                DrawLineEx(arrowStart, arrowBase, lineWidth, edgeColor);
+                DrawLineEx(arrowTip, left, lineWidth, edgeColor);
+                DrawLineEx(arrowTip, right, lineWidth, edgeColor);
             };
             const Vector2 reverseStart = {
                 to.pos.x - unit.x * NODE_RADIUS,
@@ -426,38 +428,39 @@ void GraphApp::drawGraph(const std::vector<Color>& edgeColors) const {
                 else drawArrow(reverseStart, reverseEnd);
             }
         } else {
-            DrawLineEx(start, end, 3.0f, edgeColor);
+            DrawLineEx(start, end, lineWidth, edgeColor);
         }
 
-        const float labelT = (edgeIndex % 2 == 0) ? 0.38f : 0.62f;
+        const float labelT = (edgeIndex % 2 == 0) ? 0.42f : 0.58f;
         const float side = ((edgeIndex / 2) % 2 == 0) ? 1.0f : -1.0f;
         const Vector2 midpoint = {
-            from.pos.x + (to.pos.x - from.pos.x) * labelT - unit.y * 9.0f * side,
-            from.pos.y + (to.pos.y - from.pos.y) * labelT + unit.x * 9.0f * side};
+            from.pos.x + (to.pos.x - from.pos.x) * labelT - unit.y * 8.0f * side,
+            from.pos.y + (to.pos.y - from.pos.y) * labelT + unit.x * 8.0f * side};
         const std::string weightText = std::to_string(edge.weight);
-        const Color weightFill = {
-            static_cast<unsigned char>(mixedEdgeColor.r * 0.24f + 20),
-            static_cast<unsigned char>(mixedEdgeColor.g * 0.24f + 27),
-            static_cast<unsigned char>(mixedEdgeColor.b * 0.24f + 38), 255};
-        DrawCircleV(midpoint, 13.0f, weightFill);
-        DrawCircleLines(static_cast<int>(midpoint.x), static_cast<int>(midpoint.y),
-                        13.0f, mixedEdgeColor);
-        const int weightWidth = MeasureText(weightText.c_str(), 16);
+        const Color weightBorder = isStrongEdge ? edgeColor : Color{104, 126, 156, 220};
+        const Color weightTextColor = (hasHighlightColor && !isStrongEdge)
+            ? Color{180, 195, 214, 175} : TEXT_PRIMARY;
+        DrawCircleV(midpoint, 13.5f, WEIGHT_BG);
+        DrawRing(midpoint, 12.2f, 13.8f, 0.0f, 360.0f, 32, weightBorder);
+        const int weightWidth = MeasureText(weightText.c_str(), 15);
         DrawText(weightText.c_str(), static_cast<int>(midpoint.x) - weightWidth / 2,
-                 static_cast<int>(midpoint.y) - 8, 16, TEXT_PRIMARY);
+                 static_cast<int>(midpoint.y) - 7, 15, weightTextColor);
     }
 
     for (const Node& node : nodes) {
-        Color fill = node.color.a == 0
-            ? ColorFromHSV(std::fmod(node.id * 137.507764f, 360.0f), 0.62f, 0.96f)
-            : node.color;
-        if (node.id == startNode) fill = SOURCE_FILL;
-        else if (node.id == targetNode) fill = TARGET_FILL;
+        Color fill = NODE_FILL;
+        Color outline = NODE_OUTLINE;
+        if (node.id == startNode) {
+            fill = SOURCE_FILL;
+            outline = SOURCE_OUTLINE;
+        } else if (node.id == targetNode) {
+            fill = TARGET_FILL;
+            outline = TARGET_OUTLINE;
+        }
         DrawCircleV(node.pos, NODE_RADIUS, fill);
-        DrawCircleLines(static_cast<int>(node.pos.x), static_cast<int>(node.pos.y),
-                        NODE_RADIUS, NODE_OUTLINE);
-        const int textWidth = MeasureText(node.label.c_str(), 20);
+        DrawRing(node.pos, NODE_RADIUS - 1.5f, NODE_RADIUS + 0.8f, 0.0f, 360.0f, 40, outline);
+        const int textWidth = MeasureText(node.label.c_str(), 19);
         DrawText(node.label.c_str(), static_cast<int>(node.pos.x) - textWidth / 2,
-                 static_cast<int>(node.pos.y) - 10, 20, TEXT_PRIMARY);
+                 static_cast<int>(node.pos.y) - 9, 19, TEXT_PRIMARY);
     }
 }

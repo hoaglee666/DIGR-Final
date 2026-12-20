@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "ui_layout.h"
 #include "ui_theme.h"
 
 #include <algorithm>
@@ -21,20 +22,11 @@ constexpr Color ACCENT = {92, 166, 255, 255};
 constexpr Color GREEN_ACCENT = {49, 199, 142, 255};
 constexpr Color ORANGE_ACCENT = {255, 166, 77, 255};
 
-constexpr Rectangle CANVAS = {20.0f, 120.0f, 900.0f, 542.0f};
-constexpr Rectangle PANEL = {940.0f, 120.0f, 320.0f, 542.0f};
-constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
-constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
-constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
-constexpr Rectangle IMAGE_BUTTON = {625.0f, 58.0f, 85.0f, 42.0f};
-constexpr Rectangle IMAGE_VISIBILITY_BUTTON = {715.0f, 58.0f, 85.0f, 42.0f};
-constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_PANEL = {330.0f, 110.0f, 620.0f, 510.0f};
 constexpr Rectangle EDGE_EDITOR_PANEL = {620.0f, 480.0f, 280.0f, 170.0f};
 constexpr float NODE_RADIUS = 24.0f;
 constexpr long long INF = std::numeric_limits<long long>::max() / 4;
 
-namespace {
 Font interfaceFont{};
 bool customInterfaceFontLoaded = false;
 
@@ -50,7 +42,6 @@ int measureText(const char *text, int fontSize) {
                                         UI_TEXT_SPACING)
                               .x);
 }
-} // namespace
 
 void drawButton(Rectangle rect, const char *label, bool active = false,
                 bool primary = false) {
@@ -58,7 +49,7 @@ void drawButton(Rectangle rect, const char *label, bool active = false,
                      : active ? Color{35, 126, 103, 255}
                               : BUTTON_BG;
   DrawRectangleRounded(rect, 0.2f, 8, fill);
-  const int fontSize = rect.width < 80.0f ? 13 : 16;
+  const int fontSize = rect.width < 80.0f ? 14 : 15;
   const int width = measureText(label, fontSize);
   drawText(label, static_cast<int>(rect.x + (rect.width - width) / 2),
            static_cast<int>(rect.y + (rect.height - fontSize) / 2 - 1),
@@ -75,6 +66,9 @@ std::vector<Color> edgeColorsForStep(const GraphApp &graph,
   if (!step)
     return colors;
   if (step->type == StepType::Complete) {
+    // Dim non-path edges so the final shortest path stands out unmistakably.
+    for (Color &c : colors)
+      c = Color{84, 102, 128, 105};
     for (std::size_t edgeIndex = 0; edgeIndex < graph.edges.size();
          ++edgeIndex) {
       const Edge &edge = graph.edges[edgeIndex];
@@ -126,22 +120,27 @@ void drawAlgorithmOverlay(const GraphApp &graph, const AlgorithmStep *step) {
   for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
     const Vector2 p = graph.nodes[i].pos;
     if (i < step->visited.size() && step->visited[i])
-      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                      NODE_RADIUS + 4.0f, GREEN_ACCENT);
+      DrawRing(p, NODE_RADIUS + 2.5f, NODE_RADIUS + 5.2f, 0.0f, 360.0f, 40,
+               GREEN_ACCENT);
     if (static_cast<int>(i) == step->currentNode) {
-      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                      NODE_RADIUS + 8.0f, ORANGE_ACCENT);
-      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y),
-                      NODE_RADIUS + 12.0f, ORANGE_ACCENT);
+      DrawRing(p, NODE_RADIUS + 6.5f, NODE_RADIUS + 9.2f, 0.0f, 360.0f, 40,
+               ORANGE_ACCENT);
+      DrawRing(p, NODE_RADIUS + 11.0f, NODE_RADIUS + 13.0f, 0.0f, 360.0f, 40,
+               Fade(ORANGE_ACCENT, 0.55f));
     }
     if (i < step->dist.size()) {
+      const bool finalized =
+          i < step->visited.size() && step->visited[i];
       const std::string label = "d=" + distanceText(step->dist[i]);
-      const int width = measureText(label.c_str(), 15);
-      DrawRectangleRounded({p.x - width / 2.0f - 6.0f, p.y + 29.0f,
-                            static_cast<float>(width + 12), 22.0f},
-                           0.25f, 6, PANEL_ALT);
+      const int width = measureText(label.c_str(), 14);
+      const Rectangle pill = {p.x - width / 2.0f - 7.0f, p.y + 30.0f,
+                              static_cast<float>(width + 14), 21.0f};
+      DrawRectangleRounded(pill, 0.3f, 6, PANEL_BG);
+      DrawRectangleLinesEx(pill, 1.0f,
+                           finalized ? Fade(GREEN_ACCENT, 0.7f) : DIVIDER);
       drawText(label.c_str(), static_cast<int>(p.x) - width / 2,
-               static_cast<int>(p.y) + 32, 15, TEXT);
+               static_cast<int>(p.y) + 33, 14,
+               finalized ? GREEN_ACCENT : TEXT);
     }
   }
 }
@@ -162,38 +161,50 @@ void drawSelection(const GraphApp &graph, const EditorState &editor) {
 }
 
 void drawDistanceTable(const GraphApp &graph, const AlgorithmStep *step) {
-  drawText("VERTEX", 960, 184, 16, MUTED);
-  drawText("DISTANCE", 1030, 184, 16, MUTED);
-  drawText("PREV", 1160, 184, 16, MUTED);
-  DrawLine(960, 210, 1240, 210, DIVIDER);
+  drawText("VERTEX", 955, 184, 14, MUTED);
+  drawText("DIST", 1025, 184, 14, MUTED);
+  drawText("PREV", 1095, 184, 14, MUTED);
+  drawText("STATUS", 1175, 184, 14, MUTED);
+  DrawLine(955, 206, 1245, 206, DIVIDER);
   if (!step) {
-    drawText("Press RUN to calculate the", 960, 232, 16, TEXT);
-    drawText("shortest path. The live distance", 960, 257, 16, TEXT);
-    drawText("table will appear here.", 960, 282, 16, TEXT);
+    drawText("Press RUN to calculate the", 955, 228, 15, TEXT);
+    drawText("shortest path. The live distance", 955, 252, 15, TEXT);
+    drawText("table will appear here.", 955, 276, 15, TEXT);
     return;
   }
-  constexpr int visibleRows = 10;
+  constexpr int visibleRows = 9;
   const int count = std::min(static_cast<int>(graph.nodes.size()), visibleRows);
   for (int i = 0; i < count; ++i) {
-    const int y = 220 + i * 22;
+    const int y = 216 + i * 21;
+    const bool isActive = (i == step->currentNode);
     const bool finalized =
         i < static_cast<int>(step->visited.size()) && step->visited[i];
-    const Color rowColor = finalized ? GREEN_ACCENT : TEXT;
-    drawText(graph.nodes[i].label.c_str(), 970, y, 16, rowColor);
+    if (isActive)
+      DrawRectangleRounded({950.0f, static_cast<float>(y - 2), 300.0f, 19.0f},
+                           0.2f, 4, Fade(ORANGE_ACCENT, 0.16f));
+    else if (i % 2 == 1)
+      DrawRectangleRounded({950.0f, static_cast<float>(y - 2), 300.0f, 19.0f},
+                           0.2f, 4, Fade(WHITE, 0.03f));
+    const Color rowColor = isActive    ? ORANGE_ACCENT
+                           : finalized ? GREEN_ACCENT
+                                       : TEXT;
+    drawText(graph.nodes[i].label.c_str(), 955, y, 14, rowColor);
     const std::string dist = i < static_cast<int>(step->dist.size())
                                  ? distanceText(step->dist[i])
                                  : "INF";
-    drawText(dist.c_str(), 1050, y, 16, rowColor);
+    drawText(dist.c_str(), 1025, y, 14, rowColor);
     std::string prev = "-";
     if (i < static_cast<int>(step->prev.size()) && step->prev[i] >= 0 &&
         step->prev[i] < static_cast<int>(graph.nodes.size()))
       prev = graph.nodes[step->prev[i]].label;
-    drawText(prev.c_str(), 1170, y, 16, rowColor);
+    drawText(prev.c_str(), 1095, y, 14, rowColor);
+    drawText(isActive ? "ACTIVE" : (finalized ? "FINAL" : "TENT."), 1175, y, 13,
+             isActive ? ORANGE_ACCENT : (finalized ? GREEN_ACCENT : MUTED));
   }
   if (static_cast<int>(graph.nodes.size()) > visibleRows)
     drawText(TextFormat("Showing %d of %d vertices", visibleRows,
                         static_cast<int>(graph.nodes.size())),
-             960, 448, 14, MUTED);
+             955, 410, 13, MUTED);
 }
 
 void drawWrappedText(const std::string &text, int x, int &y, int maxWidth,
@@ -225,38 +236,56 @@ void drawWrappedText(const std::string &text, int x, int &y, int maxWidth,
   }
 }
 
+void drawLegend() {
+  DrawLine(955, 594, 1245, 594, DIVIDER);
+  // Row 1
+  DrawCircleV({965.0f, 614.0f}, 6.0f, Color{35, 176, 125, 255});
+  drawText("Source", 978, 607, 13, MUTED);
+  DrawCircleV({1050.0f, 614.0f}, 6.0f, Color{224, 92, 112, 255});
+  drawText("Target", 1063, 607, 13, MUTED);
+  DrawCircleLines(1140, 614, 6.5f, GREEN_ACCENT);
+  drawText("Finalized", 1153, 607, 13, MUTED);
+  // Row 2
+  DrawCircleLines(965, 639, 6.0f, ORANGE_ACCENT);
+  DrawCircleLines(965, 639, 8.5f, ORANGE_ACCENT);
+  drawText("Active node", 980, 632, 13, MUTED);
+  DrawLineEx({1095.0f, 639.0f}, {1118.0f, 639.0f}, 3.5f, GREEN_ACCENT);
+  drawText("Shortest path", 1125, 632, 13, MUTED);
+}
+
 void drawInformationPanel(const GraphApp &graph,
                           const PlaybackState &playback) {
-  DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
-  drawText("DIJKSTRA STATE", 960, 140, 21, TEXT);
-  DrawLine(960, 170, 1240, 170, DIVIDER);
+  DrawRectangleRounded(ui_layout::PANEL, 0.025f, 8, PANEL_BG);
+  drawText("DIJKSTRA STATE", 955, 140, 21, TEXT);
+  DrawLine(955, 170, 1245, 170, DIVIDER);
   const AlgorithmStep *step = currentStep(playback);
   drawDistanceTable(graph, step);
-  DrawLine(960, 470, 1240, 470, DIVIDER);
-  drawText("CURRENT STEP", 960, 488, 19, TEXT);
+  DrawLine(955, 434, 1245, 434, DIVIDER);
+  drawText("CURRENT STEP", 955, 446, 18, TEXT);
   if (step) {
     const int total = static_cast<int>(playback.result.steps.size());
-    drawText(TextFormat("STEP %d / %d", playback.stepIndex + 1, total), 960,
-             518, 16, ACCENT);
+    drawText(TextFormat("STEP %d / %d", playback.stepIndex + 1, total), 955,
+             472, 15, ACCENT);
 
     std::string description = step->description;
     const std::string totalMarker = " Total distance";
     const std::size_t totalPos = description.find(totalMarker);
-    int y = 546;
+    int y = 496;
     if (totalPos != std::string::npos) {
       const std::string pathLine = description.substr(0, totalPos);
       const std::string distanceLine = description.substr(totalPos + 1);
-      drawWrappedText(pathLine, 960, y, 278, 15, 20, TEXT);
-      y += 3;
-      drawWrappedText(distanceLine, 960, y, 278, 15, 20, ACCENT);
+      drawWrappedText(pathLine, 955, y, 286, 14, 19, TEXT);
+      y += 2;
+      drawWrappedText(distanceLine, 955, y, 286, 14, 19, ACCENT);
     } else {
-      drawWrappedText(description, 960, y, 278, 15, 20, TEXT);
+      drawWrappedText(description, 955, y, 286, 14, 19, TEXT);
     }
   } else {
-    drawText("No algorithm steps yet.", 960, 520, 16, TEXT);
-    drawText("Choose a source and target,", 960, 546, 16, MUTED);
-    drawText("then press RUN.", 960, 571, 16, MUTED);
+    drawText("No algorithm steps yet.", 955, 476, 15, TEXT);
+    drawText("Choose a source and target,", 955, 502, 15, MUTED);
+    drawText("then press RUN.", 955, 526, 15, MUTED);
   }
+  drawLegend();
 }
 
 void drawHelpPopup() {
@@ -269,29 +298,26 @@ void drawHelpPopup() {
   const char *controls[] = {
       "LEFT CLICK empty canvas   - Add a vertex",
       "LEFT CLICK + DRAG vertex  - Move a vertex",
+      "LEFT CLICK edge           - Edit direction / weight",
       "F2                        - Rename selected vertex",
       "RIGHT CLICK two vertices  - Create an edge",
+      "RIGHT CLICK same vertex x2 - Delete that vertex",
       "S + LEFT CLICK vertex     - Set source",
       "T + LEFT CLICK vertex     - Set target",
-      "D / DELETE                - Delete selected item",
+      "D / DELETE / BACKSPACE    - Delete selected item",
       "G                         - Toggle directed mode",
       "C                         - Clear the graph",
+      "SAVE / LOAD               - Save or import .txt graph",
       "SPACE                     - Play / pause steps",
       "LEFT / RIGHT ARROW        - Previous / next step",
       "RUN / PLAY / PREV / NEXT / RESET - Playback",
-      "SPEED                     - Change playback speed",
-      "V                         - Detect vertices from reference image",
-      "Vertex review: click circles to remove, image to add",
-      "E                         - Detect edges between imported vertices",
-      "Edge review: click lines to remove false detections",
-      "ENTER imports reviewed edges; ESC cancels",
-      "ENTER confirms vertex import; ESC cancels"};
+      "SPEED                     - Cycle 0.5x / 1x / 2x"};
   int y = 198;
   for (const char *line : controls) {
-    drawText(line, 365, y, 14, TEXT);
-    y += 20;
+    drawText(line, 365, y, 15, TEXT);
+    y += 22;
   }
-  drawText("Click outside this panel or press X to close.", 365, 590, 16,
+  drawText("Click outside, press X, or press Esc to close.", 365, 590, 15,
            MUTED);
 }
 
@@ -369,8 +395,7 @@ void drawEdgeWeightDialog(const EditorState &editor) {
   drawText("Or press Enter / Esc", 470, 385, 14, MUTED);
 }
 
-void drawToolbar(const GraphApp &graph, const EditorState &editor,
-                 const PlaybackState &playback) {
+void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
   DrawRectangle(0, 0, 1280, 108, TOOLBAR);
   drawText("DIJKSTRA VISUALIZER", 22, 17, 23, TEXT);
   drawText("SHORTEST PATH LAB", 24, 39, 11, MUTED);
@@ -381,27 +406,27 @@ void drawToolbar(const GraphApp &graph, const EditorState &editor,
   drawText("?", 1240, 15, 23, TEXT);
 
   // Graph-editing actions are grouped on the left.
-  drawButton(MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED",
+  drawButton(ui_layout::MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED",
              graph.directedMode);
-  drawButton(SAMPLE_BUTTON, "LOAD SAMPLE");
-  drawButton(CLEAR_BUTTON, "CLEAR GRAPH");
+  drawButton(ui_layout::SAMPLE_BUTTON, "LOAD SAMPLE");
+  drawButton(ui_layout::CLEAR_BUTTON, "CLEAR GRAPH");
+  drawButton(ui_layout::SAVE_BUTTON, "SAVE");
+  drawButton(ui_layout::LOAD_BUTTON, "LOAD");
 
-  drawButton({455, 58, 80, 42}, "SAVE");
-  drawButton({540, 58, 80, 42}, "LOAD");
-  drawButton(IMAGE_BUTTON, "IMAGE", false, true);
-  drawButton(IMAGE_VISIBILITY_BUTTON,
-             editor.imageReference.visible ? "HIDE BG" : "SHOW BG",
-             editor.imageReference.loaded && editor.imageReference.visible);
+  // Subtle divider separating graph-editing controls from playback controls.
+  DrawLine(681, 63, 681, 95, DIVIDER);
+
+  // Algorithm execution and playback controls are grouped on the right.
   const std::string speed = playback.speedLevel == 0   ? "SPEED 0.5x"
                             : playback.speedLevel == 1 ? "SPEED 1x"
                                                        : "SPEED 2x";
-  drawButton({810, 58, 85, 42}, speed.c_str());
-  drawButton({900, 58, 70, 42}, "RUN", false, true);
-  drawButton({975, 58, 75, 42}, playback.isPlaying ? "PAUSE" : "PLAY",
+  drawButton(ui_layout::SPEED_BUTTON, speed.c_str());
+  drawButton(ui_layout::RUN_BUTTON, "RUN", false, true);
+  drawButton(ui_layout::PLAY_BUTTON, playback.isPlaying ? "PAUSE" : "PLAY",
              playback.isPlaying);
-  drawButton({1055, 58, 65, 42}, "PREV");
-  drawButton({1125, 58, 65, 42}, "NEXT");
-  drawButton({1195, 58, 70, 42}, "RESET");
+  drawButton(ui_layout::PREVIOUS_BUTTON, "PREV");
+  drawButton(ui_layout::NEXT_BUTTON, "NEXT");
+  drawButton(ui_layout::RESET_BUTTON, "RESET");
 }
 } // namespace
 
@@ -446,62 +471,9 @@ void drawMouseCursorOverlay() {
 void drawInterface(const GraphApp &graph, const EditorState &editor,
                    const PlaybackState &playback) {
   ClearBackground(BG);
-  drawToolbar(graph, editor, playback);
-  DrawRectangleRounded(CANVAS, 0.02f, 8, CANVAS_BG);
-  drawImageReference(editor.imageReference, CANVAS);
-  if (editor.reviewingEdgeCandidates) {
-    for (std::size_t i = 0; i < editor.edgeCandidates.size(); ++i) {
-      const EdgeCandidate& candidate = editor.edgeCandidates[i];
-      if (candidate.u < 0 || candidate.v < 0 ||
-          candidate.u >= static_cast<int>(graph.nodes.size()) ||
-          candidate.v >= static_cast<int>(graph.nodes.size()))
-        continue;
-      const Vector2 a = graph.nodes[candidate.u].pos;
-      const Vector2 b = graph.nodes[candidate.v].pos;
-      DrawLineEx(a, b, 5.0f, Color{255, 165, 55, 230});
-      DrawCircleV({(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f}, 5.0f, Color{255, 220, 150, 255});
-      const char* direction = candidate.bidirectional ? "<->" :
-          candidate.directed ? (candidate.reversed ? "<-" : "->") : "--";
-      const char* weightMark = candidate.weightConfidence >= 0.45f ? "" : "?";
-      DrawText(TextFormat("%d %s w:%d%s", static_cast<int>(i + 1),
-                          direction, candidate.weight, weightMark),
-               static_cast<int>((a.x + b.x) * 0.5f + 8),
-               static_cast<int>((a.y + b.y) * 0.5f - 16), 14,
-               Color{255, 220, 150, 255});
-    }
-    DrawRectangleRounded({250, 570, 440, 76}, 0.04f, 8,
-                         Color{27, 39, 56, 235});
-    DrawText(TextFormat("EDGE REVIEW: %d suggestions",
-             static_cast<int>(editor.edgeCandidates.size())),
-             270, 582, 17, RAYWHITE);
-    DrawText("Click a line to remove it   ? = uncertain weight", 270, 605,
-             14, Color{190, 205, 225, 255});
-    DrawText("ENTER: import suggestions   ESC: cancel", 270, 625, 13,
-             Color{190, 205, 225, 255});
-  }
-  if (editor.reviewingVertexCandidates) {
-    for (std::size_t i = 0; i < editor.vertexCandidates.size(); ++i) {
-      const Vector2 p = imagePixelToCanvasPosition(
-          editor.imageReference, CANVAS, editor.vertexCandidates[i].center);
-      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y), 19.0f,
-                      Color{255, 190, 64, 255});
-      DrawCircleLines(static_cast<int>(p.x), static_cast<int>(p.y), 23.0f,
-                      Color{255, 190, 64, 180});
-      DrawText(TextFormat("%d", static_cast<int>(i + 1)),
-               static_cast<int>(p.x + 22), static_cast<int>(p.y - 22),
-               15, Color{255, 220, 150, 255});
-    }
-    DrawRectangleRounded({250, 570, 440, 76}, 0.04f, 8,
-                         Color{27, 39, 56, 235});
-    DrawText(TextFormat("VERTEX REVIEW: %d / %d candidates",
-             static_cast<int>(editor.vertexCandidates.size()), MAX_VERTICES),
-             270, 582, 17, RAYWHITE);
-    DrawText("Click circle: remove   |   Click image: add", 270, 605, 14,
-             Color{190, 205, 225, 255});
-    DrawText("ENTER: replace graph with candidates   ESC: cancel",
-             270, 625, 13, Color{190, 205, 225, 255});
-  }
-  DrawRectangleRounded(PANEL, 0.025f, 8, PANEL_BG);
+  drawToolbar(graph, playback);
+  DrawRectangleRounded(ui_layout::CANVAS, 0.02f, 8, CANVAS_BG);
+  DrawRectangleRounded(ui_layout::PANEL, 0.025f, 8, PANEL_BG);
   const AlgorithmStep *step = currentStep(playback);
   std::vector<Color> edgeColors = edgeColorsForStep(graph, step);
   if (editor.selectedEdge >= 0 &&
@@ -526,6 +498,8 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
     status = playback.result.error;
   else if (playback.hasResult && !playback.result.pathFound)
     status = playback.result.error;
+  else if (step && step->type == StepType::Complete)
+    status = step->description;
   drawText(status.c_str(), 32, 680, 16, TEXT);
 
   if (editor.showHelp)
@@ -547,19 +521,6 @@ void drawInterface(const GraphApp &graph, const EditorState &editor,
       drawButton({790, 325, 100, 44}, "BROWSE", false, true);
     drawText("Enter = confirm     Esc = cancel", 390, 390, 16, MUTED);
     drawText(editor.graphFileSaveMode ? "Default: output/my_graph.txt" : "Choose a .txt file or type its path.", 390, 420, 14, MUTED);
-    if (editor.statusTime > 0.0f)
-      drawText(editor.statusMessage.c_str(), 390, 445, 13, MUTED);
-  }
-  if (editor.editingImagePath) {
-    DrawRectangle(0, 0, 1280, 720, Fade(BLACK, 0.65f));
-    DrawRectangleRounded({350, 255, 580, 210}, 0.04f, 8, PANEL_BG);
-    drawText("IMPORT REFERENCE IMAGE", 390, 280, 23, TEXT);
-    DrawRectangleRounded({390, 325, 390, 44}, 0.08f, 8, PANEL_ALT);
-    const std::string shown = editor.imagePath.empty() ? "_" : editor.imagePath;
-    drawText(shown.c_str(), 405, 335, 17, TEXT);
-    drawButton({790, 325, 100, 44}, "BROWSE", false, true);
-    drawText("PNG / JPG   |   Enter = load     Esc = cancel", 390, 390, 16, MUTED);
-    drawText("The image stays behind the graph and is not part of graph data.", 390, 420, 14, MUTED);
     if (editor.statusTime > 0.0f)
       drawText(editor.statusMessage.c_str(), 390, 445, 13, MUTED);
   }

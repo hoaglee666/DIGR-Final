@@ -1,6 +1,5 @@
 #include "editor.h"
 #include "graph_io.h"
-#include "graph_recognition.h"
 #include "ui_layout.h"
 
 #include <algorithm>
@@ -19,15 +18,6 @@
 
 namespace {
 constexpr float NODE_RADIUS = 24.0f;
-constexpr Rectangle CANVAS = {20.0f, 120.0f, 900.0f, 542.0f};
-constexpr Rectangle MODE_BUTTON = {20.0f, 58.0f, 145.0f, 42.0f};
-constexpr Rectangle SAMPLE_BUTTON = {175.0f, 58.0f, 135.0f, 42.0f};
-constexpr Rectangle CLEAR_BUTTON = {320.0f, 58.0f, 125.0f, 42.0f};
-constexpr Rectangle SAVE_BUTTON = {455.0f, 58.0f, 80.0f, 42.0f};
-constexpr Rectangle LOAD_BUTTON = {540.0f, 58.0f, 80.0f, 42.0f};
-constexpr Rectangle IMAGE_BUTTON = {625.0f, 58.0f, 85.0f, 42.0f};
-constexpr Rectangle IMAGE_VISIBILITY_BUTTON = {715.0f, 58.0f, 85.0f, 42.0f};
-constexpr Rectangle HELP_BUTTON = {1230.0f, 12.0f, 32.0f, 32.0f};
 constexpr Rectangle HELP_CLOSE_BUTTON = {909.0f, 124.0f, 32.0f, 32.0f};
 constexpr Rectangle EDGE_DIRECTION_BUTTON = {640.0f, 535.0f, 240.0f, 34.0f};
 constexpr Rectangle EDGE_WEIGHT_BUTTON = {640.0f, 580.0f, 112.0f, 34.0f};
@@ -36,7 +26,7 @@ constexpr Rectangle WEIGHT_SAVE_BUTTON = {650.0f, 405.0f, 90.0f, 30.0f};
 constexpr Rectangle WEIGHT_CANCEL_BUTTON = {755.0f, 405.0f, 90.0f, 30.0f};
 
 bool insideCanvas(Vector2 point) {
-  return CheckCollisionPointRec(point, CANVAS);
+  return CheckCollisionPointRec(point, ui_layout::CANVAS);
 }
 
 int nodeAtPosition(const GraphApp &graph, Vector2 point) {
@@ -135,47 +125,22 @@ void finishWeightEntry(GraphApp &graph, EditorState &editor) {
   editor.edgeStartNode = -1;
 }
 
-bool browseForImageFile(std::string& selectedPath) {
+bool browseForTextFile(std::string& selectedPath) {
 #if defined(_WIN32)
   char fileName[MAX_PATH] = {};
   OPENFILENAMEA dialog{};
   dialog.lStructSize = sizeof(dialog);
   dialog.hwndOwner = GetActiveWindow();
-  dialog.lpstrFilter =
-      "Image Files\0*.png;*.jpg;*.jpeg\0PNG Files\0*.png\0JPEG Files\0*.jpg;*.jpeg\0All Files\0*.*\0";
+  dialog.lpstrFilter = "Text Files\0*.txt\0All Files\0*.*\0";
   dialog.lpstrFile = fileName;
   dialog.nMaxFile = MAX_PATH;
   dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-  dialog.lpstrTitle = "Select graph reference image";
+  dialog.lpstrTitle = "Select graph text file";
   if (GetOpenFileNameA(&dialog)) {
     selectedPath = fileName;
     return true;
   }
 #elif defined(__linux__)
-  const char* commands[] = {
-      "zenity --file-selection --title='Select graph reference image' --file-filter='Images | *.png *.jpg *.jpeg' 2>/dev/null",
-      "kdialog --getopenfilename . '*.png *.jpg *.jpeg' 2>/dev/null"
-  };
-  for (const char* command : commands) {
-    FILE* pipe = popen(command, "r");
-    if (!pipe) continue;
-    std::string result;
-    char buffer[512];
-    while (fgets(buffer, sizeof(buffer), pipe)) result += buffer;
-    const int status = pclose(pipe);
-    while (!result.empty() && (result.back() == '\n' || result.back() == '\r'))
-      result.pop_back();
-    if (status == 0 && !result.empty()) {
-      selectedPath = result;
-      return true;
-    }
-  }
-#endif
-  return false;
-}
-
-bool browseForTextFile(std::string& selectedPath) {
-#if defined(__linux__)
   const char* commands[] = {
       "zenity --file-selection --title='Select graph text file' --file-filter='Text files | *.txt' 2>/dev/null",
       "kdialog --getopenfilename . '*.txt' 2>/dev/null"
@@ -231,117 +196,6 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   if (editor.statusTime > 0.0f)
     editor.statusTime -= dt;
   const Vector2 mouse = getLogicalMousePosition();
-
-  if (editor.reviewingEdgeCandidates) {
-    if (IsKeyPressed(KEY_ESCAPE)) {
-      editor.reviewingEdgeCandidates = false;
-      editor.edgeCandidates.clear();
-      setEditorStatus(editor, "Edge detection review cancelled; graph unchanged.");
-      return;
-    }
-    if (IsKeyPressed(KEY_ENTER)) {
-      int imported = 0;
-      graph.directedMode = std::any_of(
-          editor.edgeCandidates.begin(), editor.edgeCandidates.end(),
-          [](const EdgeCandidate& candidate) { return candidate.directed; });
-      for (const EdgeCandidate& candidate : editor.edgeCandidates) {
-        if (!graph.addEdge(candidate.u, candidate.v, candidate.weight)) continue;
-        // Apply the image's detected direction to the imported edge. The
-        // graph model supports per-edge direction, including reversed and
-        // bidirectional arrows.
-        for (Edge& edge : graph.edges) {
-          if (edge.u == candidate.u && edge.v == candidate.v) {
-            edge.directed = candidate.directed;
-            edge.reversed = candidate.directed && candidate.reversed;
-            edge.bidirectional = candidate.directed && candidate.bidirectional;
-            edge.weight = candidate.weight;
-            break;
-          }
-        }
-        ++imported;
-      }
-      editor.reviewingEdgeCandidates = false;
-      editor.edgeCandidates.clear();
-      setEditorStatus(editor, "Imported " + std::to_string(imported) +
-          " edges with detected direction where arrowheads were found.");
-      return;
-    }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-      int nearest = -1;
-      float nearestDistance = 10.0f;
-      for (int i = 0; i < static_cast<int>(editor.edgeCandidates.size()); ++i) {
-        const EdgeCandidate& candidate = editor.edgeCandidates[i];
-        const Vector2 a = graph.nodes[candidate.u].pos;
-        const Vector2 b = graph.nodes[candidate.v].pos;
-        const float distance = distanceToSegment(mouse, a, b);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearest = i;
-        }
-      }
-      if (nearest >= 0) {
-        editor.edgeCandidates.erase(editor.edgeCandidates.begin() + nearest);
-        setEditorStatus(editor, "False edge detection removed.");
-      }
-    }
-    return;
-  }
-
-  if (editor.reviewingVertexCandidates) {
-    if (IsKeyPressed(KEY_ESCAPE)) {
-      editor.reviewingVertexCandidates = false;
-      editor.vertexCandidates.clear();
-      setEditorStatus(editor, "Vertex detection review cancelled; graph unchanged.");
-      return;
-    }
-    if (IsKeyPressed(KEY_ENTER)) {
-      if (editor.vertexCandidates.empty()) {
-        setEditorStatus(editor, "No vertex candidates to import.");
-        return;
-      }
-      graph.clearGraph();
-      int imported = 0;
-      for (const VertexCandidate& candidate : editor.vertexCandidates) {
-        const Vector2 position = imagePixelToCanvasPosition(
-            editor.imageReference, CANVAS, candidate.center);
-        if (graph.addNode(position)) ++imported;
-      }
-      editor.reviewingVertexCandidates = false;
-      editor.vertexCandidates.clear();
-      editor.selectedNode = editor.selectedEdge = editor.edgeStartNode = -1;
-      editor.draggingNode = -1;
-      editor.showEdgeEditor = false;
-      setEditorStatus(editor, "Imported " + std::to_string(imported) +
-          " detected vertices. Add edges and edit labels as needed.");
-      return;
-    }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-      int nearest = -1;
-      float nearestDistance = 22.0f;
-      for (int i = 0; i < static_cast<int>(editor.vertexCandidates.size()); ++i) {
-        const Vector2 position = imagePixelToCanvasPosition(
-            editor.imageReference, CANVAS, editor.vertexCandidates[i].center);
-        const float dx = mouse.x - position.x;
-        const float dy = mouse.y - position.y;
-        const float distance = std::sqrt(dx * dx + dy * dy);
-        if (distance < nearestDistance) { nearestDistance = distance; nearest = i; }
-      }
-      if (nearest >= 0) {
-        editor.vertexCandidates.erase(editor.vertexCandidates.begin() + nearest);
-        sortVertexCandidatesReadingOrder(editor.vertexCandidates);
-        setEditorStatus(editor, "False detection removed.");
-      } else {
-        Vector2 pixel{};
-        if (editor.vertexCandidates.size() < MAX_VERTICES &&
-            canvasToImagePixelPosition(editor.imageReference, CANVAS, mouse, pixel)) {
-          editor.vertexCandidates.push_back({pixel, 24.0f});
-          sortVertexCandidatesReadingOrder(editor.vertexCandidates);
-          setEditorStatus(editor, "Manual vertex candidate added.");
-        }
-      }
-    }
-    return;
-  }
 
   if (editor.showSampleMenu) {
     const Rectangle menuBounds = {300, 145, 680, 465};
@@ -471,47 +325,6 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
   // Saving and loading use a path-entry dialog. Relative paths are resolved
   // from the directory where the application was launched.
-  // Image loading is modal so path typing and the native picker cannot
-  // accidentally trigger graph-editing shortcuts.
-  if (editor.editingImagePath) {
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-        CheckCollisionPointRec(mouse, {790, 325, 100, 44})) {
-      std::string selectedPath;
-      if (browseForImageFile(selectedPath)) {
-        editor.imagePath = selectedPath;
-        setEditorStatus(editor, "Selected image: " + selectedPath);
-      } else {
-        setEditorStatus(editor, "Image picker cancelled or unavailable. You can type the path instead.");
-      }
-      return;
-    }
-    if (IsKeyPressed(KEY_ESCAPE)) {
-      editor.editingImagePath = false;
-      setEditorStatus(editor, "Image import cancelled.");
-      return;
-    }
-    if (IsKeyPressed(KEY_ENTER)) {
-      std::string error;
-      if (loadImageReference(editor.imageReference, editor.imagePath, error)) {
-        editor.editingImagePath = false;
-        setEditorStatus(editor, "Reference image loaded. Trace vertices and edges over it.");
-      } else {
-        setEditorStatus(editor, error);
-      }
-      return;
-    }
-    if (IsKeyPressed(KEY_BACKSPACE) && !editor.imagePath.empty())
-      editor.imagePath.pop_back();
-    int character = GetCharPressed();
-    while (character > 0) {
-      if (character >= 32 && character <= 126 &&
-          editor.imagePath.size() < 240)
-        editor.imagePath.push_back(static_cast<char>(character));
-      character = GetCharPressed();
-    }
-    return;
-  }
-
   if (editor.editingGraphFilePath) {
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
         CheckCollisionPointRec(mouse, {790, 325, 100, 44}) &&
@@ -657,9 +470,13 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     return;
   }
 
-  // Help popup is modal. The visible X closes it, and clicking outside
-  // the panel dismisses it as well.
+  // Help popup is modal. The visible X closes it, clicking outside
+  // the panel dismisses it, and Escape closes it as well.
   if (editor.showHelp) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.showHelp = false;
+      return;
+    }
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
       if (CheckCollisionPointRec(mouse, HELP_CLOSE_BUTTON) ||
           !CheckCollisionPointRec(mouse, {330, 110, 620, 510})) {
@@ -670,7 +487,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, HELP_BUTTON)) {
+      CheckCollisionPointRec(mouse, ui_layout::HELP_BUTTON)) {
     editor.showHelp = true;
     return;
   }
@@ -678,6 +495,10 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   // Edge properties panel is also modal while it is open.
   if (editor.showEdgeEditor && editor.selectedEdge >= 0 &&
       editor.selectedEdge < static_cast<int>(graph.edges.size())) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      editor.showEdgeEditor = false;
+      return;
+    }
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
       if (CheckCollisionPointRec(mouse, EDGE_EDITOR_CLOSE) ||
           !CheckCollisionPointRec(mouse, {620, 480, 280, 170})) {
@@ -715,88 +536,9 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     return;
   }
 
-  // E detects lines between the vertices already imported into the graph.
-  if (IsKeyPressed(KEY_E)) {
-    if (!editor.imageReference.loaded || graph.nodes.size() < 2) {
-      setEditorStatus(editor, "Load a reference image and import at least two vertices first.");
-    } else {
-      cv::Mat processed;
-      std::string error;
-      if (!preprocessGraphImage(editor.imageReference.path, processed, error)) {
-        setEditorStatus(editor, error);
-      } else {
-        std::vector<VertexCandidate> vertices;
-        vertices.reserve(graph.nodes.size());
-        for (const Node& node : graph.nodes) {
-          Vector2 pixel{};
-          if (canvasToImagePixelPosition(editor.imageReference, CANVAS,
-                                         node.pos, pixel))
-            vertices.push_back({pixel, 20.0f});
-        }
-        if (vertices.size() != graph.nodes.size()) {
-          setEditorStatus(editor, "Could not map every graph vertex onto the reference image.");
-        } else {
-          // Run independent passes: topology first, then arrow direction,
-          // then optional numeric OCR. Later stages cannot invent edges.
-          editor.edgeCandidates = detectEdgeCandidates(processed, vertices);
-          detectEdgeDirections(processed, vertices, editor.edgeCandidates);
-          detectEdgeWeights(processed, vertices, editor.edgeCandidates);
-          editor.reviewingEdgeCandidates = true;
-          setEditorStatus(editor, "Review orange edge suggestions: click a line to remove it, Enter imports, Esc cancels.");
-        }
-      }
-    }
-    return;
-  }
-
-  // V runs automatic circular-vertex detection on the loaded reference image.
-  if (IsKeyPressed(KEY_V)) {
-    if (!editor.imageReference.loaded) {
-      setEditorStatus(editor, "Import a reference image before detecting vertices.");
-    } else {
-      cv::Mat processed;
-      std::string error;
-      if (!preprocessGraphImage(editor.imageReference.path, processed, error)) {
-        setEditorStatus(editor, error);
-      } else {
-        VertexDetectionSettings settings;
-        settings.minimumCenterDistance = 60;
-        settings.houghAccumulatorThreshold = 32.0;
-        settings.minimumRadius = 10;
-        settings.maximumRadius = 60;
-        editor.vertexCandidates = detectVertexCandidates(processed, settings);
-        if (editor.vertexCandidates.size() > MAX_VERTICES)
-          editor.vertexCandidates.resize(MAX_VERTICES);
-        editor.reviewingVertexCandidates = true;
-        setEditorStatus(editor, "Review candidates: click a circle to remove it, or click the image to add one.");
-      }
-    }
-    return;
-  }
-
   // Toolbar controls.
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, IMAGE_BUTTON)) {
-    editor.imagePath = editor.imageReference.path;
-    editor.editingImagePath = true;
-    setEditorStatus(editor, "Choose a PNG or JPG reference image.");
-    return;
-  }
-
-  if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, IMAGE_VISIBILITY_BUTTON)) {
-    if (!editor.imageReference.loaded) {
-      setEditorStatus(editor, "Import a reference image first.");
-    } else {
-      editor.imageReference.visible = !editor.imageReference.visible;
-      setEditorStatus(editor, editor.imageReference.visible
-          ? "Reference image shown." : "Reference image hidden.");
-    }
-    return;
-  }
-
-  if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, SAVE_BUTTON)) {
+      CheckCollisionPointRec(mouse, ui_layout::SAVE_BUTTON)) {
     editor.graphFileSaveMode = true;
     editor.editingGraphFilePath = true;
     setEditorStatus(editor, "Enter a path, then press Enter to save.");
@@ -804,7 +546,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, LOAD_BUTTON)) {
+      CheckCollisionPointRec(mouse, ui_layout::LOAD_BUTTON)) {
     editor.graphFileSaveMode = false;
     editor.editingGraphFilePath = true;
     setEditorStatus(editor, "Enter a path, then press Enter to load.");
@@ -812,7 +554,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, MODE_BUTTON)) {
+      CheckCollisionPointRec(mouse, ui_layout::MODE_BUTTON)) {
     toggleGraphMode(graph);
     editor.edgeStartNode = -1;
     setEditorStatus(editor, graph.directedMode
@@ -822,7 +564,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, CLEAR_BUTTON)) {
+      CheckCollisionPointRec(mouse, ui_layout::CLEAR_BUTTON)) {
     graph.clearGraph();
     editor.selectedNode = -1;
     editor.selectedEdge = -1;
@@ -834,7 +576,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
   }
 
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-      CheckCollisionPointRec(mouse, SAMPLE_BUTTON)) {
+      CheckCollisionPointRec(mouse, ui_layout::SAMPLE_BUTTON)) {
     editor.showSampleMenu = true;
     return;
   }
@@ -858,6 +600,7 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
     graph.clearGraph();
     editor.selectedNode = -1;
     editor.selectedEdge = -1;
+    editor.showEdgeEditor = false;
     editor.edgeStartNode = -1;
     editor.draggingNode = -1;
     setEditorStatus(editor, "Graph cleared.");
@@ -957,10 +700,18 @@ void updateEditor(GraphApp &graph, EditorState &editor) {
       editor.selectedNode = nodeIndex;
       setEditorStatus(editor,
                       "First endpoint: " + graph.nodes[nodeIndex].label +
-                          ". Right-click the second vertex.");
+                          ". Right-click another vertex to connect, or " +
+                          graph.nodes[nodeIndex].label + " again to delete.");
     } else if (editor.edgeStartNode == nodeIndex) {
-      setEditorStatus(editor, "A vertex cannot connect to itself.");
+      const std::string label = graph.nodes[nodeIndex].label;
+      graph.deleteNode(nodeIndex);
+      editor.selectedNode = -1;
+      editor.selectedEdge = -1;
       editor.edgeStartNode = -1;
+      editor.draggingNode = -1;
+      editor.showEdgeEditor = false;
+      setEditorStatus(editor, "Vertex " + label +
+                                  " and its connected edges deleted.");
     } else {
       editor.selectedNode = nodeIndex;
       editor.enteringWeight = true;

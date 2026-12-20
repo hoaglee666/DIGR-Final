@@ -19,15 +19,17 @@ int main() {
 
     while (!WindowShouldClose()) {
         const bool modalWasOpen =
-            editor.showHelp || editor.showSampleMenu || editor.editingEdgeWeight || editor.editingNodeLabel ||
-            editor.editingGraphFilePath || editor.editingImagePath || editor.enteringWeight;
+            editor.showHelp || editor.showSampleMenu || editor.showEdgeEditor ||
+            editor.editingEdgeWeight || editor.editingNodeLabel ||
+            editor.editingGraphFilePath || editor.enteringWeight;
         updateEditor(graph, editor);
 
         // Do not let playback keyboard shortcuts consume input intended for
         // a modal editor dialog, including the frame in which it closes.
         const bool modalIsOpen =
-            editor.showHelp || editor.showSampleMenu || editor.editingEdgeWeight || editor.editingNodeLabel ||
-            editor.editingGraphFilePath || editor.editingImagePath || editor.enteringWeight;
+            editor.showHelp || editor.showSampleMenu || editor.showEdgeEditor ||
+            editor.editingEdgeWeight || editor.editingNodeLabel ||
+            editor.editingGraphFilePath || editor.enteringWeight;
         if (!modalWasOpen && !modalIsOpen)
             updatePlayback(graph, playback);
 
@@ -39,7 +41,6 @@ int main() {
         EndDrawing();
     }
 
-    unloadImageReference(editor.imageReference);
     shutdownRenderer();
     CloseWindow();
     return 0;

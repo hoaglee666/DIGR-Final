@@ -2,10 +2,6 @@
 #define EDITOR_H
 
 #include "graph.h"
-#include "image_reference.h"
-#include "graph_recognition.h"
-
-#include <vector>
 
 #include <string>
 
@@ -22,16 +18,9 @@ struct EditorState {
     bool editingEdgeWeight = false;
     bool editingNodeLabel = false;
     bool editingGraphFilePath = false;
-    bool editingImagePath = false;
     bool graphFileSaveMode = false;
     std::string nodeLabelInput;
     std::string graphFilePath = "output/my_graph.txt";
-    std::string imagePath;
-    ImageReference imageReference;
-    bool reviewingVertexCandidates = false;
-    std::vector<VertexCandidate> vertexCandidates;
-    bool reviewingEdgeCandidates = false;
-    std::vector<EdgeCandidate> edgeCandidates;
     std::string edgeWeightInput;
     std::string weightInput;
     std::string randomVertexCountInput;

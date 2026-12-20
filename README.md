@@ -11,8 +11,7 @@ sudo apt install -y \
     cmake \
     pkg-config \
     gdb \
-    make \
-    libopencv-dev
+    make
 ```
 
 raylib
@@ -85,7 +84,7 @@ run
 
 ## Run the automated tests
 
-The automated tests check the Dijkstra engine and image-reference coordinate mapping without opening the graphical application.
+The automated tests check the Dijkstra engine, graph validation, random graph generation, and graph file I/O without opening the graphical application.
 
 ### Using CMake
 
@@ -109,8 +108,8 @@ The test script requires the same raylib and Linux development libraries as the 
 
 Use **SAVE** or **LOAD** in the top toolbar. Enter a file path and press
 **Enter** to confirm, or **Esc** to cancel. In the Load panel, use **BROWSE**
-to open the system file picker (Linux: Zenity or KDialog; if neither is installed,
-you can still type the path). Relative paths are resolved from
+to open the system file picker (Windows: native Open File dialog via `comdlg32`;
+Linux: Zenity or KDialog; if unavailable, you can still type the path). Relative paths are resolved from
 the directory where the application was launched. The default path is `output/my_graph.txt`. The application creates the `output/` directory automatically when saving if it does not already exist. You can still enter another relative or absolute path.
 
 
@@ -150,14 +149,13 @@ local build artifacts are excluded by `.gitignore`.
 
 ### Running tests individually on Linux
 
-The test runners can be used without configuring the CMake build:
+The Dijkstra test runner can be used without configuring the CMake build:
 
 ```bash
 bash run_dijkstra_tests.sh
-bash run_image_reference_tests.sh
 ```
 
-Both scripts compile their test executable and run it. They require the Raylib
+It compiles the `dijkstra_tests` executable and runs it. It requires the Raylib
 development library and its Linux dependencies to be installed.
 
 ### Running tests through CMake
@@ -170,25 +168,6 @@ cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTING=ON
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
-
-## Importing a graph reference image
-
-Use **IMAGE** in the top toolbar to load a PNG or JPG file. You can choose a
-file with **BROWSE**, or type/paste its path into the field and press **Enter**.
-The image is fitted inside the graph canvas without being stretched. It appears
-behind the graph at reduced opacity, so you can trace it by adding vertices,
-moving them, and connecting them with weighted edges using the normal editor
-controls.
-
-Use **HIDE BG / SHOW BG** to temporarily hide or show the reference image
-without deleting the graph. Importing another image replaces the current
-reference. The reference image is kept for the current application session;
-it is not written into graph files and is not part of the graph data.
-
-The image-reference module also provides conversions between original image
-pixel coordinates and canvas coordinates. These shared conversions are the
-foundation for the later automatic-recognition stage, where detected vertex
-positions can be placed accurately over the displayed image.
 
 ## Dijkstra visualization controls
 
@@ -203,7 +182,8 @@ After building and launching the application:
 - **RESET** returns to the first recorded step and pauses.
 - **SPEED** cycles through 0.5x, 1x, and 2x playback speeds.
 
-The right panel shows the current step's distance and predecessor values.
+The right panel shows the current step's distance, predecessor, and status (`FINAL` / `TENT.`) values,
+along with a compact color/style legend at the bottom.
 Vertices show their current tentative distance below the node. Green rings
 indicate finalized vertices, orange rings indicate the active vertex, and the
 final shortest-path edges are highlighted in green.
@@ -232,90 +212,14 @@ family. The source and target keep their special green and red fills. Imported
 vertices also receive colors when displayed.
 
 
-## Automatic graph recognition (Stage 2)
+## Future work: Image import and automatic graph recognition
 
-Stage 2 begins with image preprocessing and circular vertex candidate detection.
-The recognition module reads an image with OpenCV, converts it to grayscale,
-reduces noise, improves local contrast, and detects likely circular vertices using a more selective accumulator threshold to reduce partial-circle false positives.
-Detected centers and radii are reported in the original image's pixel
-coordinates. At this stage they are candidates only: this module does not
-create or replace graph vertices.
-
-### OpenCV dependency
-
-On Ubuntu, install OpenCV's development package:
-
-```bash
-sudo apt update
-sudo apt install -y libopencv-dev libtesseract-dev tesseract-ocr
-```
-
-On Windows, install an OpenCV development build and make sure CMake can locate
-its package configuration (for example, by setting `OpenCV_DIR` to the
-directory containing `OpenCVConfig.cmake`). OpenCV must be available before
-configuring the project.
-
-Then configure and build as usual:
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j
-ctest --test-dir build --output-on-failure
-```
-
-The CMake build now includes `graph_recognition_tests`, which checks circular
-vertex detection, straight and broad curved edge detection, disconnected marks, and
-invalid input handling.
-
-### Recognition stages
-
-Recognition is divided into independent passes:
-
-1. **Vertices (V):** detect circular geometry only. Interior letters are
-   allowed; standalone text, edge shafts, arrowheads, and weight labels are
-   not interpreted as vertices.
-2. **Edges (E):** find straight and curved connections between reviewed
-   vertices. This stage determines topology only (which vertices connect).
-3. **Direction:** inspect only existing edge corridors for arrowheads.
-4. **Weights:** run optional numeric OCR and associate labels with existing
-   edges. OCR cannot create vertices or connections. Without Tesseract,
-   weights retain the default value of 1.
-
-The separation is intentional: vertex detection does not run OCR or inspect
-arrowheads, and edge topology does not depend on direction or weight recognition.
-Each result remains reviewable before it is imported.
-
-### Vertex and edge review workflow
-
-After importing the reference image, press **V** to detect circular vertex
-candidates. Review the orange markers: click a marker to remove a false
-detection, click elsewhere on the image to add a missing vertex, then press
-**Enter** to replace the current graph with the reviewed vertices. Press
-**Esc** to cancel without changing the graph.
-
-Once vertices have been imported, press **E** to detect possible straight or
-curved connections between them. Orange lines are proposed edges; each label
-shows the suggested direction and weight. A question mark means the weight
-could not be read confidently. Click a proposed line to remove a false
-detection. Press **Enter** to import the remaining suggestions, or **Esc** to
-cancel. Detected directions and readable weights are applied to imported edges.
-
-Edge recognition first uses Canny edge detection and the probabilistic Hough
-line transform for straight segments. A full-path support check then verifies
-that a proposed straight connection has enough continuous edge evidence
-between both vertex boundaries; short unrelated segments are rejected. A
-second pass uses a distance transform to compare quadratic Bezier paths against
-the detected edge pixels. This supports common arch-like curves in either
-direction while requiring stronger coverage to reduce accidental connections.
-Straight and curved detections share the same candidate format, so imported
-graph edges retain the application's normal graph representation. Filled
-arrowheads are detected by checking for a widening triangular shape along the
-visible edge while ignoring marks too close to vertex outlines. If Tesseract is available, the importer OCRs sparse numeric text across the
-image instead of assuming that a weight is placed at the midpoint of an edge.
-Detected circular regions are masked before OCR, so numbers inside outlined or
-filled circles are treated as vertex labels rather than edge weights. Each
-remaining numeric label is assigned to the closest plausible edge corridor,
-which supports weights placed above, below, or beside an edge. Only numeric
-results with adequate OCR confidence are accepted; uncertain or unavailable
-readings keep the safe default weight of 1.
+An experimental bonus prototype for loading a reference image and detecting
+vertices, edges, arrowheads, and numeric weights (using OpenCV and optional
+Tesseract OCR) is retained in the repository (`source/image_reference.*`,
+`source/graph_recognition.*`, `tests/image_reference_tests.cpp`, and
+`tests/graph_recognition_tests.cpp`). Because it falls outside the required
+functional specifications (FR1–FR7) and is only partially reliable on real-world
+images, it has been excluded from the core build and toolbar UI and is
+documented under **Future Work** in the final project report.
 
