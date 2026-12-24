@@ -405,6 +405,11 @@ void drawToolbar(const GraphApp &graph, const PlaybackState &playback) {
   DrawCircleLines(1246, 28, 16.0f, Color{105, 133, 166, 255});
   drawText("?", 1240, 15, 23, TEXT);
 
+  // Team member names right-aligned beside the help button.
+  const char *authors = "Do Minh Khoa (22110043)  |  Le Huy Hoang (22110026)";
+  const int authorsWidth = measureText(authors, 13);
+  drawText(authors, 1214 - authorsWidth, 21, 13, MUTED);
+
   // Graph-editing actions are grouped on the left.
   drawButton(ui_layout::MODE_BUTTON, graph.directedMode ? "DIRECTED: ON" : "UNDIRECTED",
              graph.directedMode);
@@ -447,25 +452,45 @@ void shutdownRenderer() {
 
 // Draw in screen coordinates after EndMode2D so the pointer stays a
 // consistent size even when the UI camera is scaled for a resized window.
+// Uses a crosshair inside the graph canvas and a standard arrow pointer
+// everywhere else (top toolbar, side panel, status bar).
 void drawMouseCursorOverlay() {
   const Vector2 mouse = GetMousePosition();
-  constexpr float arm = 17.0f;
-  constexpr float gap = 5.0f;
+  const Vector2 logicalMouse = getLogicalMousePosition();
+  const bool inCanvas = CheckCollisionPointRec(logicalMouse, ui_layout::CANVAS);
 
-  // Dark under-strokes keep the pointer visible over both bright images and
-  // the application's dark canvas; white inner strokes provide contrast.
-  DrawLineEx({mouse.x - arm, mouse.y}, {mouse.x - gap, mouse.y}, 4.5f, BLACK);
-  DrawLineEx({mouse.x + gap, mouse.y}, {mouse.x + arm, mouse.y}, 4.5f, BLACK);
-  DrawLineEx({mouse.x, mouse.y - arm}, {mouse.x, mouse.y - gap}, 4.5f, BLACK);
-  DrawLineEx({mouse.x, mouse.y + gap}, {mouse.x, mouse.y + arm}, 4.5f, BLACK);
+  if (inCanvas) {
+    constexpr float arm = 17.0f;
+    constexpr float gap = 5.0f;
 
-  DrawLineEx({mouse.x - arm, mouse.y}, {mouse.x - gap, mouse.y}, 2.0f, RAYWHITE);
-  DrawLineEx({mouse.x + gap, mouse.y}, {mouse.x + arm, mouse.y}, 2.0f, RAYWHITE);
-  DrawLineEx({mouse.x, mouse.y - arm}, {mouse.x, mouse.y - gap}, 2.0f, RAYWHITE);
-  DrawLineEx({mouse.x, mouse.y + gap}, {mouse.x, mouse.y + arm}, 2.0f, RAYWHITE);
+    // Dark under-strokes keep the crosshair visible over both bright and dark areas.
+    DrawLineEx({mouse.x - arm, mouse.y}, {mouse.x - gap, mouse.y}, 4.5f, BLACK);
+    DrawLineEx({mouse.x + gap, mouse.y}, {mouse.x + arm, mouse.y}, 4.5f, BLACK);
+    DrawLineEx({mouse.x, mouse.y - arm}, {mouse.x, mouse.y - gap}, 4.5f, BLACK);
+    DrawLineEx({mouse.x, mouse.y + gap}, {mouse.x, mouse.y + arm}, 4.5f, BLACK);
 
-  DrawCircleV(mouse, 5.0f, BLACK);
-  DrawCircleV(mouse, 3.0f, Color{255, 190, 64, 255});
+    DrawLineEx({mouse.x - arm, mouse.y}, {mouse.x - gap, mouse.y}, 2.0f, RAYWHITE);
+    DrawLineEx({mouse.x + gap, mouse.y}, {mouse.x + arm, mouse.y}, 2.0f, RAYWHITE);
+    DrawLineEx({mouse.x, mouse.y - arm}, {mouse.x, mouse.y - gap}, 2.0f, RAYWHITE);
+    DrawLineEx({mouse.x, mouse.y + gap}, {mouse.x, mouse.y + arm}, 2.0f, RAYWHITE);
+
+    DrawCircleV(mouse, 5.0f, BLACK);
+    DrawCircleV(mouse, 3.0f, Color{255, 190, 64, 255});
+  } else {
+    // Classic crisp arrow pointer outside the canvas (e.g., top toolbar and panels).
+    const Vector2 tip = mouse;
+    const Vector2 left = {mouse.x, mouse.y + 20.0f};
+    const Vector2 notch = {mouse.x + 5.5f, mouse.y + 15.0f};
+    const Vector2 right = {mouse.x + 14.0f, mouse.y + 14.0f};
+
+    // Dark outer stroke for contrast on all UI surfaces.
+    DrawTriangle(tip, left, notch, RAYWHITE);
+    DrawTriangle(tip, notch, right, RAYWHITE);
+    DrawLineEx(tip, left, 2.0f, BLACK);
+    DrawLineEx(left, notch, 2.0f, BLACK);
+    DrawLineEx(notch, right, 2.0f, BLACK);
+    DrawLineEx(right, tip, 2.0f, BLACK);
+  }
 }
 
 void drawInterface(const GraphApp &graph, const EditorState &editor,
